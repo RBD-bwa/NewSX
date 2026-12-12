@@ -11,7 +11,7 @@ INCLUDES    := include
 
 APP_TITLE   := NewSX
 APP_AUTHOR  := RBD-bwa (P747)
-APP_VERSION := 0.3.0
+APP_VERSION := 0.4.0
 
 ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES) `$(PORTLIBS)/bin/sdl2-config --cflags`
@@ -20,7 +20,7 @@ CXXFLAGS    := $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++17
 ASFLAGS     := -g $(ARCH)
 LDFLAGS     := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS        := `$(PORTLIBS)/bin/aarch64-none-elf-pkg-config --libs SDL2_ttf libcurl` -lnx
+LIBS        := `$(PORTLIBS)/bin/aarch64-none-elf-pkg-config --libs SDL2_ttf SDL2_image libcurl` -lnx
 LIBDIRS     := $(PORTLIBS) $(LIBNX)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
