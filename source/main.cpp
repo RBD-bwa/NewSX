@@ -11,6 +11,7 @@
 #include <SDL2/SDL_ttf.h>
 #include <SDL2/SDL_image.h>
 #include <switch.h>
+#include "font_ttf.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -258,11 +259,10 @@ int main(int argc, char* argv[]) {
     SDL_Window* win = SDL_CreateWindow("NewSX", 0, 0, SCREEN_W, SCREEN_H, 0);
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
 
-    PlFontData fontData;
-    plGetSharedFontByType(&fontData, PlSharedFontType_Standard);
-    TTF_Font* fontBig = TTF_OpenFontRW(SDL_RWFromMem(fontData.address, fontData.size), 1, 30);
-    TTF_Font* fontMed = TTF_OpenFontRW(SDL_RWFromMem(fontData.address, fontData.size), 1, 22);
-    TTF_Font* fontSmall = TTF_OpenFontRW(SDL_RWFromMem(fontData.address, fontData.size), 1, 18);
+    TTF_Font* fontBig = TTF_OpenFontRW(SDL_RWFromConstMem(font_ttf, font_ttf_size), 1, 30);
+    TTF_Font* fontMed = TTF_OpenFontRW(SDL_RWFromConstMem(font_ttf, font_ttf_size), 1, 22);
+    TTF_Font* fontSmall = TTF_OpenFontRW(SDL_RWFromConstMem(font_ttf, font_ttf_size), 1, 18);
+
 
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     PadState pad;
