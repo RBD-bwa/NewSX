@@ -62,10 +62,11 @@ else
 DEPENDS := $(OFILES:.o=.d)
 
 $(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
-$(OUTPUT).elf: $(OFILES)
+$(OUTPUT).elf: $(HFILES_BIN) $(OFILES)
+
 %.ttf.o %_ttf.h : %.ttf
 	@echo $(notdir $<)
-	@$(bin2s) -a 32 -H $(@:.o=.h) $< | $(PREFIX)as -o $@
+	@bin2s -a 32 -H $(@:.o=.h) $< | $(PREFIX)as -o $@
 
 -include $(DEPENDS)
 
