@@ -1,4 +1,5 @@
 TOPDIR ?= $(CURDIR)
+export PREFIX := aarch64-none-elf-
 include $(DEVKITPRO)/libnx/switch_rules
 
 TARGET      := NewSX
