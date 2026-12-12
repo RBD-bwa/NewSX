@@ -1,8 +1,10 @@
 TOPDIR ?= $(CURDIR)
 export PREFIX := aarch64-none-elf-
 include $(DEVKITPRO)/libnx/switch_rules
-PORTLIBS    := $(DEVKITPRO)/portlibs/switch
+export PORTLIBS := $(DEVKITPRO)/portlibs/switch
+LIBDIRS     := $(PORTLIBS) $(LIBNX)
 export LD := $(CXX)
+
 
 TARGET      := NewSX-sys
 BUILD       := build
