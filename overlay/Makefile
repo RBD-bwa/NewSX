@@ -11,12 +11,12 @@ INCLUDES    := include libs/libtesla/include
 APP_TITLE   := NewSX Overlay
 APP_AUTHOR  := RBD-bwa (P747)
 APP_VERSION := 1.0.0
-ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIC
+ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES) -D__SWITCH__ -I$(TOPDIR)/libs/libtesla/include -I$(LIBNX)/include
 CXXFLAGS    := $(CFLAGS) -fno-exceptions -std=gnu++20
 ASFLAGS     := -g $(ARCH)
-LDFLAGS     := -specs=$(TOPDIR)/tesla.specs -g $(ARCH) -shared -L$(LIBNX)/lib -Wl,-z,notext -Wl,-Map,$(notdir $*.map)
+LDFLAGS     := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -L$(LIBNX)/lib -Wl,-z,notext -Wl,-Map,$(notdir $*.map)
 
 
 LIBS        := -lnx
@@ -52,9 +52,6 @@ clean:
 else
 
 DEPENDS := $(OFILES:.o=.d)
-$(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
-$(OUTPUT).elf: $(OFILES)
-$(OUTPUT).ovl: $(OUTPUT).elf
 $(OUTPUT).elf: $(OFILES)
 
 -include $(DEPENDS)
