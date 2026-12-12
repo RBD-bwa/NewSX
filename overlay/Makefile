@@ -37,7 +37,8 @@ export LIBPATHS   := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
 all: $(BUILD)
 	@mkdir -p out/switch/.overlays
-	@cp $(TARGET).ovl out/switch/.overlays/$(TARGET).ovl
+	@cp $(TARGET).nro out/switch/.overlays/$(TARGET).ovl
+
 
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
@@ -49,7 +50,7 @@ clean:
 else
 
 DEPENDS := $(OFILES:.o=.d)
-
+$(OUTPUT).nro: $(OUTPUT).elf
 $(OUTPUT).ovl: $(OUTPUT).elf
 $(OUTPUT).elf: $(OFILES)
 
