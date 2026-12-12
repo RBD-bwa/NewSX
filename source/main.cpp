@@ -150,24 +150,25 @@ std::vector<NewsItem> parseRssItems(const std::string& xml, int cat, int maxCoun
         if (!title.empty()) items.push_back({cat, title, desc.empty() ? title : desc, img});
         pos = endItem + 7;
     }
-    return items;
+        return items;
 }
 
 std::vector<NewsItem> fetchAllNews(const AppConfig& cfg) {
     std::string urlsRU[5] = {
-        std::string("https://") + "lenta.ru" + "/rss/news",
-        std::string("https://") + "stopgame.ru" + "/rss/rss_news.xml",
-        std::string("https://") + "ixbt.com" + "/export/news.rss",
-        std::string("https://") + "naked-science.ru" + "/feed",
+        std::string("https://") + "rssexport.rbc.ru" + "/rbcnews/news/30/full.rss",
+        std::string("https://") + "www.igromania.ru" + "/rss/news.xml",
+        std::string("https://") + "3dnews.ru" + "/news/rss/",
+        std::string("https://") + "naked-science.ru" + "/article/medicine/feed",
         std::string("https://") + "4pda.to" + "/feed/"
     };
     std::string urlsEN[5] = {
         std::string("http://") + "feeds.bbci.co.uk" + "/news/world/rss.xml",
         std::string("https://") + "nintendolife.com" + "/feeds/latest",
-        std::string("https://") + "feedburner.com" + "/TechCrunch/",
+        std::string("https://") + "theverge.com" + "/rss/index.xml",
         std::string("https://") + "medicalnewstoday.com" + "/rss",
         std::string("https://") + "gbatemp.net" + "/forums/nintendo-switch.283/index.rss"
     };
+
     std::vector<NewsItem> feed;
     for (int i = 0; i < 5; i++) {
         if (!cfg.categories[i]) continue;
@@ -419,8 +420,12 @@ int main(int argc, char* argv[]) {
             drawRect(ren, 45, 105, 1190, 525, cWhite, false);
             drawRect(ren, 70, 128, 150, 36, cWhite);
             drawText(ren, fontSmall, cfg.isRussian ? catRU[item.category] : catEN[item.category], 82, 134, cBlack);
-            drawText(ren, fontBig, item.title.c_str(), 70, 180, cWhite, articleTex ? 720 : 1130);
-            drawText(ren, fontMed, item.summary.c_str(), 70, 295, cGray, articleTex ? 720 : 1130);
+            drawText(ren, fontBig, item.title.c_str(), 70, 178, cWhite, articleTex ? 720 : 1130);
+            std::string body = (item.summary == item.title)
+                ? (cfg.isRussian ? "Краткая сводка новости. Подробности доступны в источнике." : "Brief news summary. Full coverage in source feed.")
+                : item.summary;
+            drawText(ren, fontMed, body.c_str(), 70, 325, cGray, articleTex ? 720 : 1130);
+
             if (articleTex) {
                 drawRect(ren, 825, 175, 380, 260, cWhite, false);
                 SDL_Rect imgDst = {827, 177, 376, 256};
