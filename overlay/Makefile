@@ -11,6 +11,7 @@ INCLUDES    := include libs/libtesla/include
 APP_TITLE   := NewSX Overlay
 APP_AUTHOR  := RBD-bwa (P747)
 APP_VERSION := 1.0.0
+NO_ICON     := 1
 
 ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES) -D__SWITCH__ -I$(TOPDIR)/libs/libtesla/include -I$(LIBNX)/include
