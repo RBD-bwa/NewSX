@@ -66,7 +66,7 @@ $(OUTPUT).elf: $(HFILES_BIN) $(OFILES)
 
 %_ttf.h : %.ttf
 	@echo $(notdir $<)
-	@cd $(dir $<) && xxd -i $(notdir $<) > $(CURDIR)/$@
+	@python3 -c "d=open('$<','rb').read(); open('$@','w').write('unsigned char font_ttf[]={'+','.join(map(str,d))+'}; unsigned int font_ttf_len='+str(len(d))+';')"
 
 -include $(DEPENDS)
 
