@@ -11,7 +11,7 @@ INCLUDES    := include
 
 APP_TITLE   := NewSX
 APP_AUTHOR  := RBD-bwa (P747)
-APP_VERSION := 0.1.0
+APP_VERSION := 0.3.0
 
 ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES)
@@ -20,7 +20,7 @@ CXXFLAGS    := $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++17
 ASFLAGS     := -g $(ARCH)
 LDFLAGS     := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS        := -lnx
+LIBS        := -lSDL2_ttf -lfreetype -lSDL2 -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lnx
 LIBDIRS     := $(LIBNX)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
