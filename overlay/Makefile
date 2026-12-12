@@ -1,5 +1,9 @@
 TOPDIR ?= $(CURDIR)
 export PREFIX := aarch64-none-elf-
+APP_TITLE   := NewSX Overlay
+APP_AUTHOR  := RBD-bwa (P747)
+APP_VERSION := 1.0.0
+NO_ICON     := 1
 include $(DEVKITPRO)/libnx/switch_rules
 export LD := $(CXX)
 
@@ -8,7 +12,6 @@ BUILD       := build
 SOURCES     := source
 INCLUDES    := include libs/libtesla/include
 
-APP_TITLE   := NewSX Overlay
 APP_AUTHOR  := RBD-bwa (P747)
 APP_VERSION := 1.0.0
 NO_ICON     := 1
