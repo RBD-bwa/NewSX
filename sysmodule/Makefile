@@ -1,6 +1,7 @@
 TOPDIR ?= $(CURDIR)
 export PREFIX := aarch64-none-elf-
 include $(DEVKITPRO)/libnx/switch_rules
+PORTLIBS    := $(DEVKITPRO)/portlibs/switch
 export LD := $(CXX)
 
 TARGET      := NewSX-sys
