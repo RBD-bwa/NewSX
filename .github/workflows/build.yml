@@ -1,0 +1,20 @@
+name: Build NewSX
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile NRO
+        run: make
+      - name: Upload NewSX.nro
+        uses: actions/upload-artifact@v4
+        with:
+          name: NewSX-nro
+          path: NewSX.nro
