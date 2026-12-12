@@ -17,6 +17,7 @@ jobs:
           mkdir -p overlay/libs
                     HOST="github.com"
           git clone --depth=1 "https://${HOST}/WerWolv/libtesla.git" overlay/libs/libtesla
+          find overlay/libs/libtesla -name "*.specs" -exec cp {} overlay/tesla.specs \;
 
 
       - name: Compile Main App (NRO)
