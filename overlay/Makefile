@@ -16,7 +16,7 @@ ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIC
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES) -D__SWITCH__ -I$(TOPDIR)/libs/libtesla/include -I$(LIBNX)/include
 CXXFLAGS    := $(CFLAGS) -fno-exceptions -std=gnu++20
 ASFLAGS     := -g $(ARCH)
-LDFLAGS     := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -shared -L$(LIBNX)/lib -Wl,-z,notext -Wl,-Map,$(notdir $*.map)
+LDFLAGS     := -specs=$(TOPDIR)/tesla.specs -g $(ARCH) -shared -L$(LIBNX)/lib -Wl,-z,notext -Wl,-Map,$(notdir $*.map)
 
 
 LIBS        := -lnx
