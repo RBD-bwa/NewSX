@@ -50,7 +50,8 @@ clean:
 else
 
 DEPENDS := $(OFILES:.o=.d)
-$(OUTPUT).nro: $(OUTPUT).elf
+$(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
+$(OUTPUT).elf: $(OFILES)
 $(OUTPUT).ovl: $(OUTPUT).elf
 $(OUTPUT).elf: $(OFILES)
 
