@@ -36,7 +36,7 @@ CPPFILES    := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 SFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
 BINFILES    := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
 
-export OFILES_BIN := $(addsuffix .o,$(BINFILES))
+export OFILES_BIN := $(addsuffix .o,$(subst .,_,$(BINFILES)))
 export OFILES_SRC := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
 export OFILES     := $(OFILES_BIN) $(OFILES_SRC)
 export HFILES_BIN := $(addsuffix .h,$(subst .,_,$(BINFILES)))
@@ -64,7 +64,7 @@ DEPENDS := $(OFILES:.o=.d)
 $(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
 $(OUTPUT).elf: $(HFILES_BIN) $(OFILES)
 
-%.ttf.o %_ttf.h : %.ttf
+%_ttf.o %_ttf.h : %.ttf
 	@echo $(notdir $<)
 	@bin2s -a 32 -H $(@:.o=.h) $< | $(PREFIX)as -o $@
 
