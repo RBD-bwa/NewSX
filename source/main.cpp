@@ -131,30 +131,32 @@ std::vector<std::string> parseRssTitles(const std::string& xml, int maxCount) {
 }
 
 std::vector<NewsItem> fetchAllNews(const AppConfig& cfg) {
-    const char* urlsRU[5] = {
-        "https://lenta.ru",
-        "https://stopgame.ru",
-        "https://ixbt.com",
-        "https://naked-science.ru",
-        "https://gbatemp.net"
+    std::string urlsRU[5] = {
+        std::string("https://") + "lenta.ru" + "/rss/news",
+        std::string("https://") + "stopgame.ru" + "/rss/rss_news.xml",
+        std::string("https://") + "ixbt.com" + "/export/news.rss",
+        std::string("https://") + "naked-science.ru" + "/feed",
+        std::string("https://") + "4pda.to" + "/feed/"
     };
-    const char* urlsEN[5] = {
-        "http://bbci.co.uk",
-        "https://nintendolife.com",
-        "https://feedburner.com",
-        "https://medicalnewstoday.com",
-        "https://gbatemp.net"
+    std::string urlsEN[5] = {
+        std::string("http://") + "feeds.bbci.co.uk" + "/news/world/rss.xml",
+        std::string("https://") + "nintendolife.com" + "/feeds/latest",
+        std::string("https://") + "feedburner.com" + "/TechCrunch/",
+        std::string("https://") + "medicalnewstoday.com" + "/rss",
+        std::string("https://") + "gbatemp.net" + "/forums/nintendo-switch.283/index.rss"
     };
 
     std::vector<NewsItem> feed;
     for (int i = 0; i < 5; i++) {
         if (!cfg.categories[i]) continue;
-        std::string xml = fetchUrl(cfg.isRussian ? urlsRU[i] : urlsEN[i]);
+        std::string url = cfg.isRussian ? urlsRU[i] : urlsEN[i];
+        std::string xml = fetchUrl(url.c_str());
         auto titles = parseRssTitles(xml, 3);
         for (const auto& t : titles) feed.push_back({i, t});
     }
     return feed;
 }
+
 
 void playNotificationSound(int style) {
     if (style == 4) return;
@@ -270,6 +272,7 @@ void drawRect(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col, bool
 
 int main(int argc, char* argv[]) {
     plInitialize(PlServiceType_User);
+    nifmInitialize(NifmServiceType_User);
     socketInitializeDefault();
     curl_global_init(CURL_GLOBAL_DEFAULT);
     hidsysInitialize();
@@ -421,7 +424,7 @@ int main(int argc, char* argv[]) {
 
     TTF_CloseFont(fontBig); TTF_CloseFont(fontMed); TTF_CloseFont(fontSmall); TTF_Quit();
     SDL_DestroyRenderer(ren); SDL_DestroyWindow(win); SDL_Quit();
-    audoutStopAudioOut(); audoutExit(); hidsysExit(); curl_global_cleanup(); socketExit(); plExit();
+    audoutStopAudioOut(); audoutExit(); hidsysExit(); curl_global_cleanup(); socketExit(); plExit(); nifmExit();
     return 0;
 }
 
