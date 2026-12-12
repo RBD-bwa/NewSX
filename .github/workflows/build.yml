@@ -33,10 +33,11 @@ jobs:
           mkdir -p release/switch/NewSX
           cp NewSX.nro release/switch/NewSX/NewSX.nro
           cp -r sysmodule/out/* release/
-          cp -r overlay/out/* release/
+          cp -r overlay/out/. release/
 
       - name: Upload NewSX-Full-Pack
         uses: actions/upload-artifact@v4
         with:
           name: NewSX-Full-Pack
           path: release/
+          include-hidden-files: true
