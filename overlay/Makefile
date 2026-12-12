@@ -15,7 +15,7 @@ APP_VERSION := 1.0.0
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES) -D__SWITCH__ -I$(TOPDIR)/libs/libtesla/include -I$(LIBNX)/include
 CXXFLAGS    := $(CFLAGS) -fno-exceptions -std=gnu++20
 ASFLAGS     := -g $(ARCH)
-LDFLAGS     := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -L$(LIBNX)/lib -Wl,-Map,$(notdir $*.map)
+LDFLAGS     := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -L$(LIBNX)/lib -Wl,-z,notext -Wl,-Map,$(notdir $*.map)
 
 LIBS        := -lnx
 LIBDIRS     := $(LIBNX)
