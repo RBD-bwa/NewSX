@@ -1,4 +1,4 @@
-name: Build NewSX
+name: Build NewSX Full Pack
 
 on:
   push:
@@ -9,17 +9,34 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkita64:latest
-    env:
-      DEVKITPRO: /opt/devkitpro
-      DEVKITARM: /opt/devkitpro/devkitARM
-      DEVKITA64: /opt/devkitpro/devkitA64
-      PATH: /opt/devkitpro/tools/bin:/opt/devkitpro/devkitA64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     steps:
       - uses: actions/checkout@v4
-      - name: Compile NRO
-        run: make
-      - name: Upload NewSX.nro
+
+      - name: Fetch libtesla for Overlay
+        run: |
+          mkdir -p overlay/libs
+                    HOST="github.com"
+          git clone --depth=1 "https://${HOST}/WerWolv/libtesla.git" overlay/libs/libtesla
+
+
+      - name: Compile Main App (NRO)
+        run: bash -lc "source /etc/profile.d/devkit-env.sh && make"
+
+      - name: Compile Background Sysmodule (NSP)
+        run: bash -lc "source /etc/profile.d/devkit-env.sh && make -C sysmodule"
+
+      - name: Compile Overlay (OVL)
+        run: bash -lc "source /etc/profile.d/devkit-env.sh && make -C overlay"
+
+      - name: Package Full SD Card Release
+        run: |
+          mkdir -p release/switch/NewSX
+          cp NewSX.nro release/switch/NewSX/NewSX.nro
+          cp -r sysmodule/out/* release/
+          cp -r overlay/out/* release/
+
+      - name: Upload NewSX-Full-Pack
         uses: actions/upload-artifact@v4
         with:
-          name: NewSX-nro
-          path: NewSX.nro
+          name: NewSX-Full-Pack
+          path: release/
