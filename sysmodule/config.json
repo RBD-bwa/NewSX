@@ -1,0 +1,27 @@
+{
+  "name": "NewSX-sys",
+  "title_id": "0x420000000007E51E",
+  "main_thread_stack_size": "0x00010000",
+  "main_thread_priority": 49,
+  "default_cpu_id": 3,
+  "is_64_bit": true,
+  "filesystem_access": {
+    "permissions": "0xffffffffffffffff"
+  },
+  "service_access": ["*"],
+  "kernel_capabilities": [
+    {
+      "type": "kernel_flags",
+      "value": {
+        "highest_thread_priority": 63,
+        "lowest_thread_priority": 24,
+        "lowest_cpu_id": 0,
+        "highest_cpu_id": 3
+      }
+    },
+    {
+      "type": "handle_table_size",
+      "value": 512
+    }
+  ]
+}
