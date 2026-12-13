@@ -12,6 +12,7 @@ INCLUDES    := include
 APP_TITLE   := NewSX
 APP_AUTHOR  := RBD-bwa (P747)
 APP_VERSION := 0.4.0
+ICON        := $(TOPDIR)/icon.jpg
 
 ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES) `$(PORTLIBS)/bin/sdl2-config --cflags`
@@ -60,8 +61,9 @@ clean:
 else
 
 DEPENDS := $(OFILES:.o=.d)
+export APP_ICON := $(TOPDIR)/icon.jpg
+$(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp $(TOPDIR)/icon.jpg
 
-$(OUTPUT).nro: $(OUTPUT).elf $(OUTPUT).nacp
 $(OUTPUT).elf: $(HFILES_BIN) $(OFILES)
 
 %_ttf.h : %.ttf
