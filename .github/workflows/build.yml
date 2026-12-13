@@ -12,29 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch libtesla for Overlay
-        run: |
-          mkdir -p overlay/libs
-                    HOST="github.com"
-          git clone --depth=1 "https://${HOST}/WerWolv/libtesla.git" overlay/libs/libtesla
-          find overlay/libs/libtesla -name "*.specs" -exec cp {} overlay/tesla.specs \;
-
-
       - name: Compile Main App (NRO)
         run: bash -lc "source /etc/profile.d/devkit-env.sh && make"
 
       - name: Compile Background Sysmodule (NSP)
         run: bash -lc "source /etc/profile.d/devkit-env.sh && make -C sysmodule"
 
-      - name: Compile Overlay (OVL)
-        run: bash -lc "source /etc/profile.d/devkit-env.sh && make -C overlay"
-
       - name: Package Full SD Card Release
         run: |
-          mkdir -p release/switch/NewSX
+          mkdir -p release/switch/NewSX release/switch/.packages
           cp NewSX.nro release/switch/NewSX/NewSX.nro
           cp -r sysmodule/out/* release/
-          cp -r overlay/out/. release/
+          cp -r package/switch/.packages/NewSX release/switch/.packages/
 
       - name: Upload NewSX-Full-Pack
         uses: actions/upload-artifact@v4
