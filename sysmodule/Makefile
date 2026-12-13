@@ -11,7 +11,7 @@ BUILD       := build
 SOURCES     := source
 INCLUDES    := include
 
-TITLE_ID    := 420000000007E51B
+TITLE_ID    := 420000000007E51E
 APP_TITLE   := NewSX Background
 APP_AUTHOR  := RBD-bwa (P747)
 APP_VERSION := 1.0.0
