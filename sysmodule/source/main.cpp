@@ -89,7 +89,35 @@ void saveBgState(const BgConfig& cfg, int cat, const std::string& newTitle) {
     if (fa) {
         fprintf(fa, "%d|%s\n", cat, newTitle.c_str());
         fclose(fa);
+    }    mkdir("sdmc:/config/ultrahand", 0777);
+    mkdir("sdmc:/config/ultrahand/notifications", 0777);
+    std::string safeTitle = newTitle;
+    for (char& ch : safeTitle) {
+        if (ch == '"' || ch == '\\') ch = '\'';
+        if (ch == '\n' || ch == '\r') ch = ' ';
     }
+    char notifyPath[128];
+    snprintf(notifyPath, sizeof(notifyPath),
+             "sdmc:/config/ultrahand/notifications/NewSX-%llu.notify",
+             (unsigned long long)svcGetSystemTick());
+    FILE* fn = fopen(notifyPath, "w");
+    if (fn) {
+        fprintf(fn,
+            "{\n"
+            "  \"text\": \"%s\",\n"
+            "  \"font_size\": 24,\n"
+            "  \"split_type\": \"word\",\n"
+            "  \"alignment\": \"left\",\n"
+            "  \"duration\": 4000,\n"
+            "  \"title\": \"NewSX\",\n"
+            "  \"show_time\": \"true\",\n"
+            "  \"priority\": 20,\n"
+            "  \"live\": false\n"
+            "}\n",
+            safeTitle.c_str());
+        fclose(fn);
+    }
+
 }
 
 size_t bgWriteCb(void* contents, size_t size, size_t nmemb, void* userp) {
