@@ -58,7 +58,7 @@ else
 
 DEPENDS := $(OFILES:.o=.d)
 
-$(OUTPUT).nsp: $(OUTPUT).elf
+$(OUTPUT).nsp: $(OUTPUT).elf $(OUTPUT).npdm
 $(OUTPUT).elf: $(OFILES)
 
 -include $(DEPENDS)
