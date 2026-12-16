@@ -41,13 +41,11 @@ extern "C" {
         };
         socketInitialize(&sockCfg);
         hidsysInitialize();
-        sslInitialize(0x3);
 
     }
 
     void __appExit(void) {
         hidsysExit();
-        sslExit();
         socketExit();
         nifmExit();
         fsdevUnmountAll();
@@ -152,12 +150,21 @@ std::string fetchFirstTitle(const char* url) {
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-    curl_easy_perform(curl);
+        CURLcode res = curl_easy_perform(curl);
+    long httpCode = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
     curl_easy_cleanup(curl);
 
-    size_t item = xml.find("<item");
+    FILE* fd = fopen("sdmc:/config/NewSX/bg_debug.txt", "a");
+    if (fd) {
+        fprintf(fd, "URL: %s | curl=%d (%s) | http=%ld | len=%zu | head=%.100s\n",
+                url, (int)res, curl_easy_strerror(res), httpCode, xml.size(), xml.c_str());
+        fclose(fd);
+    }
+    size_t item = xml.find("<item>");
     if (item == std::string::npos) return "";
     size_t ts = xml.find("<title", item);
+
     if (ts == std::string::npos) return "";
     ts = xml.find(">", ts);
     if (ts == std::string::npos) return "";
