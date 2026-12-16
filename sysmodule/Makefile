@@ -14,7 +14,7 @@ INCLUDES    := include
 TITLE_ID    := 420000000007E51E
 export APP_JSON := $(TOPDIR)/config.json
 
-ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
+ARCH        := -march=armv8-a+crc+crypto -mtune=cortex-a57 -fPIE
 CFLAGS      := -g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES)
 CFLAGS      += $(INCLUDE) -D__SWITCH__
 CXXFLAGS    := $(CFLAGS) -fno-rtti -fno-exceptions
