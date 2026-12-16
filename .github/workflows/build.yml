@@ -7,34 +7,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/devkitpro/devkita64:latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install devkitPro & Switch libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y wget gnupg2 imagemagick
-          APT_URL="https://devkitpro.org"
-          wget -q "$APT_URL/devkitpro-keyring.pkg.tar.xz"
-          sudo mkdir -p /usr/share/keyrings
-          tar -xJf devkitpro-keyring.pkg.tar.xz -O usr/share/keyrings/devkitpro-pub.gpg | sudo tee /usr/share/keyrings/devkitpro-pub.gpg >/dev/null
-          echo "deb [signed-by=/usr/share/keyrings/devkitpro-pub.gpg] $APT_URL stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
-          sudo apt-get update
-          sudo apt-get install -y devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
-
       - name: Compile Main App (NRO)
-        run: |
-          export DEVKITPRO=/opt/devkitpro
-          export DEVKITA64=/opt/devkitpro/devkitA64
-          export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH
-          make
+        run: bash -lc "source /etc/profile.d/devkit-env.sh && make"
 
       - name: Embed icon.jpg into NewSX.nro
         run: |
-          export DEVKITPRO=/opt/devkitpro
-          convert icon.jpg -auto-orient -resize 256x256! -colorspace sRGB -strip -interlace none -quality 90 icon_hb.jpg
+          bash -lc 'set -e
+          source /etc/profile.d/devkit-env.sh
+          if command -v convert >/dev/null 2>&1; then
+            convert icon.jpg -auto-orient -resize 256x256! -colorspace sRGB -strip -interlace none -quality 90 icon_hb.jpg
+          elif command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -y -i icon.jpg -vf scale=256:256 -pix_fmt yuvj420p -map_metadata -1 -q:v 3 icon_hb.jpg
+          else
+            cp icon.jpg icon_hb.jpg
+          fi
           "$DEVKITPRO/tools/bin/elf2nro" NewSX.elf NewSX.nro --icon=icon_hb.jpg --nacp=NewSX.nacp
-          ls -lh icon_hb.jpg NewSX.nro
+          ls -lh icon_hb.jpg NewSX.nro'
 
       - name: Package SD Card Release
         run: |
