@@ -50,6 +50,21 @@ extern "C" {
     }
 }
 
+static void writeLog(const char* msg) {
+    mkdir("sdmc:/config", 0777);
+    mkdir("sdmc:/config/NewSX", 0777);
+    FILE* f = fopen("sdmc:/config/NewSX/led_log.txt", "a");
+    if (f) {
+        fprintf(f, "%s\n", msg);
+        fclose(f);
+    }
+}
+
+static size_t writeCb(void* ptr, size_t size, size_t nmemb, void* userdata) {
+    ((std::string*)userdata)->append((char*)ptr, size * nmemb);
+    return size * nmemb;
+}
+
 static void setHomeLed(bool enable, u8 cycles) {
     HidsysNotificationLedPattern pattern;
     memset(&pattern, 0, sizeof(pattern));
@@ -78,42 +93,7 @@ static void setHomeLed(bool enable, u8 cycles) {
     }
 }
 
-
-static size_t writeCb(void* ptr, size_t size, size_t nmemb, void* userdata) {
-    ((std::string*)userdata)->append((char*)ptr, size * nmemb);
-    return size * nmemb;
-}
-
-static void setHomeLed(bool enable, u8 cycles) {
-    HidsysNotificationLedPattern pattern;
-    memset(&pattern, 0, sizeof(pattern));
-    if (enable) {
-        pattern.baseMiniCycleDuration = 0x8;
-        pattern.totalMiniCycles = 0x2;
-        pattern.totalFullCycles = cycles;
-        pattern.startIntensity = 0x2;
-        pattern.miniCycles[0].ledIntensity = 0xF;
-        pattern.miniCycles[0].transitionSteps = 0xF;
-        pattern.miniCycles[1].ledIntensity = 0x2;
-        pattern.miniCycles[1].transitionSteps = 0xF;
-    }
-
-        HidsysUniquePadId pads[4];
-    s32 count = 0;
-    if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_No1, pads, 4, &count))) {
-        for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPattern(&pattern, pads[i]);
-        }
-    }
-         count = 0;
-    if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_Handheld, pads, 4, &count))) {
-        for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPattern(&pattern, pads[i]);
-        }
-    }
-}
-
-static std::string fetchFirstTitle(const char* url) { 
+static std::string fetchFirstTitle(const char* url) {
     CURL* curl = curl_easy_init();
     if (!curl) {
         writeLog("curl_easy_init failed");
@@ -169,14 +149,13 @@ static void saveLastTitle(const std::string& t) {
 
 int main(int argc, char* argv[]) {
     writeLog("NewSX LED started");
-    setHomeLed(true, 2); // 2 тестовых вспышки сразу при старте модуля
+    setHomeLed(true, 2);
 
     curl_global_init(CURL_GLOBAL_DEFAULT);
     svcSleepThread(15000000000ULL);
 
     while (appletMainLoop()) {
-    std::string title = fetchFirstTitle("https://rssexport.rbc.ru/rbcnews/news/30/full.rss");
-
+        std::string title = fetchFirstTitle("https://rbc.ru");
         if (!title.empty()) {
             writeLog("Title parsed OK");
             std::string prev = loadLastTitle();
