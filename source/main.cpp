@@ -32,6 +32,35 @@ struct NewsItem {
     std::string imageUrl;
 };
 
+static HidVibrationDeviceHandle g_vibHandles[2][2];
+static bool g_vibReady = false;
+
+void initRumble(void) {
+    hidInitializeVibrationDevices(g_vibHandles[0], 2, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
+    hidInitializeVibrationDevices(g_vibHandles[1], 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
+    g_vibReady = true;
+}
+
+void triggerNotificationRumble(void) {
+    if (!g_vibReady) return;
+    HidVibrationValue pulse = {0.45f, 160.0f, 0.35f, 320.0f};
+    HidVibrationValue stop  = {0.0f,  160.0f, 0.0f,  320.0f};
+    HidVibrationValue vals[2] = {pulse, pulse};
+    HidVibrationValue zeros[2] = {stop, stop};
+
+    hidSendVibrationValues(g_vibHandles[0], vals, 2);
+    hidSendVibrationValues(g_vibHandles[1], vals, 2);
+    svcSleepThread(180000000ULL);
+    hidSendVibrationValues(g_vibHandles[0], zeros, 2);
+    hidSendVibrationValues(g_vibHandles[1], zeros, 2);
+    svcSleepThread(90000000ULL);
+    hidSendVibrationValues(g_vibHandles[0], vals, 2);
+    hidSendVibrationValues(g_vibHandles[1], vals, 2);
+    svcSleepThread(180000000ULL);
+    hidSendVibrationValues(g_vibHandles[0], zeros, 2);
+    hidSendVibrationValues(g_vibHandles[1], zeros, 2);
+}
+
 void saveConfig(const AppConfig& cfg) {
     mkdir("sdmc:/config", 0777);
     mkdir("sdmc:/config/NewSX", 0777);
@@ -77,7 +106,8 @@ std::string fetchUrl(const char* url) {
     std::string response;
     if (!curl) return response;
     curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "NewSX/0.4 (Nintendo Switch)");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+    curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curlWriteCb);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -107,6 +137,7 @@ std::string cleanXmlText(std::string raw) {
     while ((p = out.find("&quot;")) != std::string::npos) out.replace(p, 6, "\"");
     while ((p = out.find("&amp;")) != std::string::npos) out.replace(p, 5, "&");
     while ((p = out.find("&#039;")) != std::string::npos) out.replace(p, 6, "'");
+    while ((p = out.find("&apos;")) != std::string::npos) out.replace(p, 6, "'");
     while ((p = out.find("&laquo;")) != std::string::npos) out.replace(p, 7, "«");
     while ((p = out.find("&raquo;")) != std::string::npos) out.replace(p, 7, "»");
     while ((p = out.find("&nbsp;")) != std::string::npos) out.replace(p, 6, " ");
@@ -151,7 +182,7 @@ std::vector<NewsItem> parseRssItems(const std::string& xml, int cat, int maxCoun
         if (!title.empty()) items.push_back({cat, title, desc.empty() ? title : desc, img});
         pos = endItem + 7;
     }
-        return items;
+    return items;
 }
 
 std::vector<NewsItem> fetchAllNews(const AppConfig& cfg) {
@@ -180,6 +211,7 @@ std::vector<NewsItem> fetchAllNews(const AppConfig& cfg) {
     }
     return feed;
 }
+
 void playNotificationSound(int style) {
     if (style == 4) return;
     AudioOutBuffer audout_buf, *released_buf;
@@ -209,13 +241,13 @@ void triggerHomeLed(int style) {
     HidsysNotificationLedPattern p;
     memset(&p, 0, sizeof(p));
     if (style == 0) {
-        p.baseMiniCycleDuration = 0x04; p.totalMiniCycles = 0x04; p.totalFullCycles = 0x02; p.startIntensity = 0x02;
+        p.baseMiniCycleDuration = 0x04; p.totalMiniCycles = 0x04; p.totalFullCycles = 0x04; p.startIntensity = 0x02;
         p.miniCycles[0] = {0x0F, 0x08, 0x04}; p.miniCycles[1] = {0x00, 0x08, 0x04};
     } else if (style == 1) {
-        p.baseMiniCycleDuration = 0x02; p.totalMiniCycles = 0x02; p.totalFullCycles = 0x04; p.startIntensity = 0x0F;
+        p.baseMiniCycleDuration = 0x02; p.totalMiniCycles = 0x02; p.totalFullCycles = 0x06; p.startIntensity = 0x0F;
         p.miniCycles[0] = {0x0F, 0x01, 0x02}; p.miniCycles[1] = {0x00, 0x01, 0x02};
     } else {
-        p.baseMiniCycleDuration = 0x08; p.totalMiniCycles = 0x02; p.totalFullCycles = 0x02; p.startIntensity = 0x00;
+        p.baseMiniCycleDuration = 0x08; p.totalMiniCycles = 0x02; p.totalFullCycles = 0x04; p.startIntensity = 0x00;
         p.miniCycles[0] = {0x0F, 0x0F, 0x08}; p.miniCycles[1] = {0x00, 0x0F, 0x08};
     }
     HidsysUniquePadId ids[10];
@@ -226,24 +258,13 @@ void triggerHomeLed(int style) {
         for (int i = 0; i < total; i++) hidsysSetNotificationLedPattern(&p, ids[i]);
 }
 
-void drawText(SDL_Renderer* ren, TTF_Font* font, const char* text, int x, int y, SDL_Color col, int wrapW = 0) {
-    if (!font || !text || !text[0]) return;
-    SDL_Surface* surf = (wrapW > 0)
-        ? TTF_RenderUTF8_Blended_Wrapped(font, text, col, wrapW)
-        : TTF_RenderUTF8_Blended(font, text, col);
-    if (!surf) return;
-    SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
-    SDL_Rect dst = {x, y, surf->w, surf->h};
-    SDL_RenderCopy(ren, tex, NULL, &dst);
-    SDL_DestroyTexture(tex);
-    SDL_FreeSurface(surf);
+void triggerAllAlerts(const AppConfig& cfg) {
+    triggerHomeLed(cfg.ledStyle);
+    playNotificationSound(cfg.soundIndex);
+    triggerNotificationRumble();
 }
 
-void drawRect(SDL_Renderer* ren, int x, int y, int w, int h, SDL_Color col, bool fill = true) {
-    SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, col.a);
-    SDL_Rect r = {x, y, w, h};
-    if (fill) SDL_RenderFillRect(ren, &r); else SDL_RenderDrawRect(ren, &r);
-}
+
 int main(int argc, char* argv[]) {
     plInitialize(PlServiceType_User);
     nifmInitialize(NifmServiceType_User);
@@ -258,21 +279,22 @@ int main(int argc, char* argv[]) {
 
     SDL_Window* win = SDL_CreateWindow("NewSX", 0, 0, SCREEN_W, SCREEN_H, 0);
     SDL_Renderer* ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    
+
     TTF_Font* fontBig = TTF_OpenFontRW(SDL_RWFromConstMem(font_ttf, font_ttf_len), 1, 30);
     TTF_Font* fontMed = TTF_OpenFontRW(SDL_RWFromConstMem(font_ttf, font_ttf_len), 1, 22);
     TTF_Font* fontSmall = TTF_OpenFontRW(SDL_RWFromConstMem(font_ttf, font_ttf_len), 1, 18);
 
-
-
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     PadState pad;
     padInitializeDefault(&pad);
+    initRumble();
 
     AppConfig cfg;
     loadConfig(cfg);
 
     int cursor = 0, viewState = 0, feedCursor = 0, feedScroll = 0;
+    bool autoMonitor = false;
+    u32 lastPollTick = SDL_GetTicks();
     std::vector<NewsItem> newsFeed;
     SDL_Texture* articleTex = NULL;
 
@@ -286,10 +308,57 @@ int main(int argc, char* argv[]) {
     SDL_Color cBlack = {0, 0, 0, 255}, cCard = {18, 18, 18, 255}, cSel = {36, 36, 36, 255};
     SDL_Color cWhite = {255, 255, 255, 255}, cGray = {150, 150, 150, 255}, cBorder = {75, 75, 75, 255};
 
+    auto drawText = [&](TTF_Font* font, const char* text, int x, int y, SDL_Color col, int wrapW = 0) {
+        if (!font || !text || !text[0]) return;
+        SDL_Surface* surf = (wrapW > 0)
+            ? TTF_RenderUTF8_Blended_Wrapped(font, text, col, wrapW)
+            : TTF_RenderUTF8_Blended(font, text, col);
+        if (!surf) return;
+        SDL_Texture* tex = SDL_CreateTextureFromSurface(ren, surf);
+        SDL_Rect dst = {x, y, surf->w, surf->h};
+        SDL_RenderCopy(ren, tex, NULL, &dst);
+        SDL_DestroyTexture(tex);
+        SDL_FreeSurface(surf);
+    };
+
+    auto drawRect = [&](int x, int y, int w, int h, SDL_Color col, bool fill = true) {
+        SDL_SetRenderDrawColor(ren, col.r, col.g, col.b, col.a);
+        SDL_Rect r = {x, y, w, h};
+        if (fill) SDL_RenderFillRect(ren, &r); else SDL_RenderDrawRect(ren, &r);
+    };
+
     while (appletMainLoop()) {
         padUpdate(&pad);
         u64 kDown = padGetButtonsDown(&pad);
         if (kDown & HidNpadButton_Plus) break;
+
+        if (kDown & HidNpadButton_R) {
+            autoMonitor = !autoMonitor;
+            lastPollTick = SDL_GetTicks();
+            if (autoMonitor) {
+                newsFeed = fetchAllNews(cfg);
+                if (!newsFeed.empty()) {
+                    cfg.lastHeadline = newsFeed[0].title;
+                    saveConfig(cfg);
+                    if (viewState == 0) { feedCursor = feedScroll = 0; viewState = 1; }
+                }
+                triggerAllAlerts(cfg);
+            }
+        }
+
+        if (autoMonitor && (SDL_GetTicks() - lastPollTick >= 60000)) {
+            lastPollTick = SDL_GetTicks();
+            auto fresh = fetchAllNews(cfg);
+            if (!fresh.empty()) {
+                newsFeed = fresh;
+                if (newsFeed[0].title != cfg.lastHeadline) {
+                    cfg.lastHeadline = newsFeed[0].title;
+                    saveConfig(cfg);
+                    if (viewState == 1) { feedCursor = feedScroll = 0; }
+                    triggerAllAlerts(cfg);
+                }
+            }
+        }
         if (viewState == 0) {
             if (kDown & HidNpadButton_Down) cursor = (cursor + 1) % 8;
             if (kDown & HidNpadButton_Up) cursor = (cursor + 7) % 8;
@@ -303,10 +372,10 @@ int main(int argc, char* argv[]) {
                 else if (cursor == 7) { cfg.ledStyle = (cfg.ledStyle + 1) % 3; triggerHomeLed(cfg.ledStyle); }
                 saveConfig(cfg);
             }
-            if (kDown & HidNpadButton_Y) { triggerHomeLed(cfg.ledStyle); playNotificationSound(cfg.soundIndex); }
+            if (kDown & HidNpadButton_Y) triggerAllAlerts(cfg);
             if (kDown & HidNpadButton_X) {
-                drawRect(ren, 0, 0, SCREEN_W, SCREEN_H, cBlack);
-                drawText(ren, fontBig, cfg.isRussian ? "Загрузка свежих новостей..." : "Fetching live news...", 430, 335, cWhite);
+                drawRect(0, 0, SCREEN_W, SCREEN_H, cBlack);
+                drawText(fontBig, cfg.isRussian ? "Загрузка свежих новостей..." : "Fetching live news...", 430, 335, cWhite);
                 SDL_RenderPresent(ren);
                 newsFeed = fetchAllNews(cfg);
                 feedCursor = feedScroll = 0;
@@ -314,8 +383,7 @@ int main(int argc, char* argv[]) {
                 if (!newsFeed.empty() && newsFeed[0].title != cfg.lastHeadline) {
                     cfg.lastHeadline = newsFeed[0].title;
                     saveConfig(cfg);
-                    triggerHomeLed(cfg.ledStyle);
-                    playNotificationSound(cfg.soundIndex);
+                    triggerAllAlerts(cfg);
                 }
             }
         } else if (viewState == 1) {
@@ -348,33 +416,41 @@ int main(int argc, char* argv[]) {
             if (kDown & HidNpadButton_X) {
                 newsFeed = fetchAllNews(cfg);
                 feedCursor = feedScroll = 0;
-                triggerHomeLed(cfg.ledStyle);
-                playNotificationSound(cfg.soundIndex);
+                triggerAllAlerts(cfg);
             }
         } else if (viewState == 2) {
             if (kDown & HidNpadButton_B) viewState = 1;
         }
-        drawRect(ren, 0, 0, SCREEN_W, SCREEN_H, cBlack);
-        drawRect(ren, 0, 80, SCREEN_W, 2, cWhite);
-        drawText(ren, fontBig, "NewSX", 45, 22, cWhite);
-        drawText(ren, fontMed, cfg.isRussian ? "v0.4  //  Монохромная лента новостей и сигнал HOME" : "v0.4  //  Monochrome News & HOME LED Notifier", 170, 28, cGray);
+        drawRect(0, 0, SCREEN_W, SCREEN_H, cBlack);
+        drawRect(0, 80, SCREEN_W, 2, cWhite);
+        drawText(fontBig, "NewSX", 45, 22, cWhite);
+        drawText(fontMed, cfg.isRussian ? "v1.0  //  Лента новостей, HOME LED и HD Rumble" : "v1.0  //  News Feed, HOME LED & HD Rumble", 170, 28, cGray);
+
+        if (autoMonitor) {
+            int leftSec = 60 - (int)((SDL_GetTicks() - lastPollTick) / 1000);
+            if (leftSec < 0) leftSec = 0;
+            char monBuf[96];
+            snprintf(monBuf, sizeof(monBuf), cfg.isRussian ? "МОНИТОРИНГ: %dс" : "MONITOR: %ds", leftSec);
+            drawRect(1015, 20, 220, 42, cWhite);
+            drawText(fontSmall, monBuf, 1035, 29, cBlack);
+        }
 
         if (viewState == 0) {
-            drawText(ren, fontSmall, cfg.isRussian ? "РУБРИКИ НОВОСТЕЙ" : "NEWS CATEGORIES", 45, 108, cGray);
+            drawText(fontSmall, cfg.isRussian ? "РУБРИКИ НОВОСТЕЙ" : "NEWS CATEGORIES", 45, 108, cGray);
             for (int i = 0; i < 5; i++) {
                 int y = 148 + i * 82;
                 bool sel = (cursor == i);
-                drawRect(ren, 45, y, 560, 68, sel ? cSel : cCard);
-                drawRect(ren, 45, y, 560, 68, sel ? cWhite : cBorder, false);
-                drawText(ren, fontMed, cfg.isRussian ? catRU[i] : catEN[i], 70, y + 18, cWhite);
+                drawRect(45, y, 560, 68, sel ? cSel : cCard);
+                drawRect(45, y, 560, 68, sel ? cWhite : cBorder, false);
+                drawText(fontMed, cfg.isRussian ? catRU[i] : catEN[i], 70, y + 18, cWhite);
                 bool on = cfg.categories[i];
-                drawRect(ren, 480, y + 16, 100, 36, on ? cWhite : cBlack);
-                if (!on) drawRect(ren, 480, y + 16, 100, 36, cGray, false);
-                drawText(ren, fontSmall, on ? (cfg.isRussian ? "ВКЛ" : "ON") : (cfg.isRussian ? "ВЫКЛ" : "OFF"),
+                drawRect(480, y + 16, 100, 36, on ? cWhite : cBlack);
+                if (!on) drawRect(480, y + 16, 100, 36, cGray, false);
+                drawText(fontSmall, on ? (cfg.isRussian ? "ВКЛ" : "ON") : (cfg.isRussian ? "ВЫКЛ" : "OFF"),
                     on ? 512 : 504, y + 22, on ? cBlack : cGray);
             }
 
-            drawText(ren, fontSmall, cfg.isRussian ? "ПАРАМЕТРЫ УВЕДОМЛЕНИЙ" : "NOTIFICATION SETTINGS", 655, 108, cGray);
+            drawText(fontSmall, cfg.isRussian ? "ПАРАМЕТРЫ УВЕДОМЛЕНИЙ" : "NOTIFICATION SETTINGS", 655, 108, cGray);
             int ys[3] = {148, 263, 378};
             const char* lbl[3] = {
                 cfg.isRussian ? "Язык интерфейса и новостей" : "Interface & News Language",
@@ -388,60 +464,61 @@ int main(int argc, char* argv[]) {
             };
             for (int k = 0; k < 3; k++) {
                 bool sel = (cursor == 5 + k);
-                drawRect(ren, 655, ys[k], 580, 95, sel ? cSel : cCard);
-                drawRect(ren, 655, ys[k], 580, 95, sel ? cWhite : cBorder, false);
-                drawText(ren, fontSmall, lbl[k], 680, ys[k] + 15, cGray);
-                drawText(ren, fontMed, val[k], 680, ys[k] + 48, cWhite);
+                drawRect(655, ys[k], 580, 95, sel ? cSel : cCard);
+                drawRect(655, ys[k], 580, 95, sel ? cWhite : cBorder, false);
+                drawText(fontSmall, lbl[k], 680, ys[k] + 15, cGray);
+                drawText(fontMed, val[k], 680, ys[k] + 48, cWhite);
             }
-            drawRect(ren, 655, 493, 580, 65, cCard);
-            drawRect(ren, 655, 493, 580, 65, cWhite, false);
-            drawText(ren, fontSmall, cfg.isRussian ? "Нажми [X], чтобы открыть ленту свежих новостей" : "Press [X] to open live news feed", 680, 514, cWhite);
+            drawRect(655, 493, 580, 65, cCard);
+            drawRect(655, 493, 580, 65, cWhite, false);
+            drawText(fontSmall, cfg.isRussian ? "[X] Открыть ленту   |   [R] Авто-мониторинг (LED + звук + вибро)"
+                                              : "[X] Open feed       |   [R] Auto-monitor (LED + sound + rumble)", 675, 514, cWhite);
         } else if (viewState == 1) {
-            drawText(ren, fontSmall, cfg.isRussian ? "ЛЕНТА НОВОСТЕЙ (НАЖМИ [A], ЧТОБЫ ОТКРЫТЬ СТАТЬЮ)" : "LIVE FEED (PRESS [A] TO READ ARTICLE)", 45, 105, cGray);
+            drawText(fontSmall, cfg.isRussian ? "ЛЕНТА НОВОСТЕЙ ([A] СТАТЬЯ, [R] АВТО-МОНИТОРИНГ)" : "LIVE FEED ([A] ARTICLE, [R] AUTO-MONITOR)", 45, 105, cGray);
             if (newsFeed.empty()) {
-                drawRect(ren, 45, 155, 1190, 110, cCard);
-                drawRect(ren, 45, 155, 1190, 110, cBorder, false);
-                drawText(ren, fontMed, cfg.isRussian ? "Нет подключения к Wi-Fi или выключены все рубрики." : "No Wi-Fi connection or all categories are OFF.", 75, 196, cWhite);
+                drawRect(45, 155, 1190, 110, cCard);
+                drawRect(45, 155, 1190, 110, cBorder, false);
+                drawText(fontMed, cfg.isRussian ? "Нет подключения к Wi-Fi или выключены все рубрики." : "No Wi-Fi connection or all categories are OFF.", 75, 196, cWhite);
             } else {
                 for (int i = feedScroll, shown = 0; i < (int)newsFeed.size() && shown < 6; i++, shown++) {
                     int y = 145 + shown * 82;
                     bool sel = (i == feedCursor);
-                    drawRect(ren, 45, y, 1190, 70, sel ? cSel : cCard);
-                    drawRect(ren, 45, y, 1190, 70, sel ? cWhite : cBorder, false);
-                    drawRect(ren, 60, y + 16, 145, 38, cWhite);
-                    drawText(ren, fontSmall, cfg.isRussian ? catRU[newsFeed[i].category] : catEN[newsFeed[i].category], 72, y + 22, cBlack);
+                    drawRect(45, y, 1190, 70, sel ? cSel : cCard);
+                    drawRect(45, y, 1190, 70, sel ? cWhite : cBorder, false);
+                    drawRect(60, y + 16, 145, 38, cWhite);
+                    drawText(fontSmall, cfg.isRussian ? catRU[newsFeed[i].category] : catEN[newsFeed[i].category], 72, y + 22, cBlack);
                     std::string title = newsFeed[i].title;
                     if (title.size() > 80) title = title.substr(0, 80) + "...";
-                    drawText(ren, fontMed, title.c_str(), 225, y + 20, cWhite);
+                    drawText(fontMed, title.c_str(), 225, y + 20, cWhite);
                 }
             }
         } else if (viewState == 2 && !newsFeed.empty()) {
             const NewsItem& item = newsFeed[feedCursor];
-            drawRect(ren, 45, 105, 1190, 525, cCard);
-            drawRect(ren, 45, 105, 1190, 525, cWhite, false);
-            drawRect(ren, 70, 128, 150, 36, cWhite);
-            drawText(ren, fontSmall, cfg.isRussian ? catRU[item.category] : catEN[item.category], 82, 134, cBlack);
-            drawText(ren, fontBig, item.title.c_str(), 70, 178, cWhite, articleTex ? 720 : 1130);
+            drawRect(45, 105, 1190, 525, cCard);
+            drawRect(45, 105, 1190, 525, cWhite, false);
+            drawRect(70, 128, 150, 36, cWhite);
+            drawText(fontSmall, cfg.isRussian ? catRU[item.category] : catEN[item.category], 82, 134, cBlack);
+            drawText(fontBig, item.title.c_str(), 70, 178, cWhite, articleTex ? 720 : 1130);
             std::string body = (item.summary == item.title)
                 ? (cfg.isRussian ? "Краткая сводка новости. Подробности доступны в источнике." : "Brief news summary. Full coverage in source feed.")
                 : item.summary;
-            drawText(ren, fontMed, body.c_str(), 70, 325, cGray, articleTex ? 720 : 1130);
+            drawText(fontMed, body.c_str(), 70, 325, cGray, articleTex ? 720 : 1130);
 
             if (articleTex) {
-                drawRect(ren, 825, 175, 380, 260, cWhite, false);
+                drawRect(825, 175, 380, 260, cWhite, false);
                 SDL_Rect imgDst = {827, 177, 376, 256};
                 SDL_RenderCopy(ren, articleTex, NULL, &imgDst);
             }
         }
 
-        drawRect(ren, 0, 653, SCREEN_W, 2, cBorder);
+        drawRect(0, 653, SCREEN_W, 2, cBorder);
         const char* hint = "";
-        if (viewState == 0) hint = cfg.isRussian ? "[A] Изменить / Прослушать   [X] Читать новости (Wi-Fi)   [Y] Тест HOME и звука   [+] Выход"
-                                                 : "[A] Toggle / Preview        [X] Live News (Wi-Fi)        [Y] Test HOME & Sound    [+] Exit";
-        else if (viewState == 1) hint = cfg.isRussian ? "[A] Открыть статью с фото   [X] Обновить   [B] Назад в настройки   [+] Выход"
-                                                      : "[A] Read Article + Photo    [X] Refresh    [B] Back to Settings    [+] Exit";
+        if (viewState == 0) hint = cfg.isRussian ? "[A] Изменить   [X] Новости   [Y] Тест сигнала   [R] Авто-мониторинг   [+] Выход"
+                                                 : "[A] Toggle     [X] News      [Y] Test Alert     [R] Auto-Monitor      [+] Exit";
+        else if (viewState == 1) hint = cfg.isRussian ? "[A] Статья с фото   [X] Обновить   [R] Авто-мониторинг   [B] Назад   [+] Выход"
+                                                      : "[A] Read + Photo    [X] Refresh    [R] Auto-Monitor      [B] Back    [+] Exit";
         else hint = cfg.isRussian ? "[B] Назад к списку новостей   [+] Выход" : "[B] Back to News List   [+] Exit";
-        drawText(ren, fontSmall, hint, 45, 675, cWhite);
+        drawText(fontSmall, hint, 45, 675, cWhite);
         SDL_RenderPresent(ren);
     }
 
