@@ -88,14 +88,15 @@ static void setHomeLed(bool enable, u8 cycles) {
             hidsysSetNotificationLedPattern(&pattern, pads[i]);
         }
     }
-     count = 0;
+         count = 0;
     if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_Handheld, pads, 4, &count))) {
         for (s32 i = 0; i < count; i++) {
             hidsysSetNotificationLedPattern(&pattern, pads[i]);
         }
     }
+}
 
-static std::string fetchFirstTitle(const char* url) {
+static std::string fetchFirstTitle(const char* url) { 
     CURL* curl = curl_easy_init();
     if (!curl) {
         writeLog("curl_easy_init failed");
