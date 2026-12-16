@@ -41,10 +41,13 @@ extern "C" {
         };
         socketInitialize(&sockCfg);
         hidsysInitialize();
+        sslInitialize(0x3);
+
     }
 
     void __appExit(void) {
         hidsysExit();
+        sslExit();
         socketExit();
         nifmExit();
         fsdevUnmountAll();
@@ -140,12 +143,13 @@ std::string fetchFirstTitle(const char* url) {
     CURL* curl = curl_easy_init();
     std::string xml;
     if (!curl) return "";
-    curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "NewSX-BG/1.0");
+        curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+    curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, bgWriteCb);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &xml);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 6L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
     curl_easy_perform(curl);
