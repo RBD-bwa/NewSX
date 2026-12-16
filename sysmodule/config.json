@@ -23,22 +23,21 @@
   "filesystem_access": {
     "permissions": "0xffffffffffffffff"
   },
-  "service_access": [
+    "service_access": [
+    "bsd:u",
+    "fsp-srv",
+    "hidsys",
+    "nifm:u",
+    "sfdnsres",
+    "sm:",
+    "ssl",
+    "audout:u",
     "*"
   ],
-  "service_host": [],
   "kernel_capabilities": [
     {
-      "type": "kernel_flags",
-      "value": {
-        "highest_thread_priority": 63,
-        "lowest_thread_priority": 24,
-        "lowest_cpu_id": 0,
-        "highest_cpu_id": 3
-      }
-    },
-    {
       "type": "syscalls",
+
       "value": {
         "svcSetHeapSize": "0x01",
         "svcSetMemoryPermission": "0x02",
