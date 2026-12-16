@@ -1,4 +1,4 @@
-name: Build NewSX Full Pack
+name: Build NewSX Release
 
 on:
   push:
@@ -29,19 +29,15 @@ jobs:
           "$DEVKITPRO/tools/bin/elf2nro" NewSX.elf NewSX.nro --icon=icon_hb.jpg --nacp=NewSX.nacp
           ls -lh icon_hb.jpg NewSX.nro'
 
-      - name: Compile Background Sysmodule (NSP)
-        run: bash -lc "source /etc/profile.d/devkit-env.sh && make -C sysmodule"
-
-      - name: Package Full SD Card Release
+      - name: Package SD Card Release
         run: |
           mkdir -p release/switch/NewSX release/switch/.packages
           cp NewSX.nro release/switch/NewSX/NewSX.nro
-          cp -r sysmodule/out/* release/
           cp -r package/switch/.packages/NewSX release/switch/.packages/
 
-      - name: Upload NewSX-Full-Pack
+      - name: Upload NewSX-Pack
         uses: actions/upload-artifact@v4
         with:
-          name: NewSX-Full-Pack
+          name: NewSX-Pack
           path: release/
           include-hidden-files: true
