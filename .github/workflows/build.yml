@@ -25,7 +25,8 @@ jobs:
           export DEVKITA64=/opt/devkitpro/devkitA64
           export PORTLIBS=/opt/devkitpro/portlibs/switch
           export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PORTLIBS/bin:$PATH
-          make
+          make LIBPATHS="-L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libnx/lib"
+
 
       - name: Embed icon.jpg into NewSX.nro
         run: |
