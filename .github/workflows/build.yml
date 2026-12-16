@@ -25,7 +25,8 @@ jobs:
           export DEVKITA64=/opt/devkitpro/devkitA64
           export PORTLIBS=/opt/devkitpro/portlibs/switch
           export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PORTLIBS/bin:$PATH
-          make LIBPATHS="-L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libnx/lib"
+          make LDFLAGS="-specs=/opt/devkitpro/libnx/switch.specs -g -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libnx/lib" LIBS="-lSDL2_ttf -lSDL2_image -lSDL2 -lfreetype -lpng -ljpeg -lwebp -lbz2 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnx"
+
 
 
       - name: Embed icon.jpg into NewSX.nro
