@@ -50,18 +50,28 @@ extern "C" {
     }
 }
 
+static void writeLog(const char* msg) {
+    mkdir("sdmc:/config", 0777);
+    mkdir("sdmc:/config/NewSX", 0777);
+    FILE* f = fopen("sdmc:/config/NewSX/led_log.txt", "a");
+    if (f) {
+        fprintf(f, "%s\n", msg);
+        fclose(f);
+    }
+}
+
 static size_t writeCb(void* ptr, size_t size, size_t nmemb, void* userdata) {
     ((std::string*)userdata)->append((char*)ptr, size * nmemb);
     return size * nmemb;
 }
 
-static void setHomeLed(bool enable) {
+static void setHomeLed(bool enable, u8 cycles) {
     HidsysNotificationLedPattern pattern;
     memset(&pattern, 0, sizeof(pattern));
     if (enable) {
         pattern.baseMiniCycleDuration = 0x8;
         pattern.totalMiniCycles = 0x2;
-        pattern.totalFullCycles = 0x0;
+        pattern.totalFullCycles = cycles; // 0 = бесконечно
         pattern.startIntensity = 0x2;
         pattern.miniCycles[0].ledIntensity = 0xF;
         pattern.miniCycles[0].transitionSteps = 0xF;
@@ -82,7 +92,10 @@ static void setHomeLed(bool enable) {
 
 static std::string fetchFirstTitle(const char* url) {
     CURL* curl = curl_easy_init();
-    if (!curl) return "";
+    if (!curl) {
+        writeLog("curl_easy_init failed");
+        return "";
+    }
     std::string xml;
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
@@ -95,6 +108,11 @@ static std::string fetchFirstTitle(const char* url) {
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
     CURLcode res = curl_easy_perform(curl);
     curl_easy_cleanup(curl);
+
+    char info[256];
+    snprintf(info, sizeof(info), "curl=%d (%s) len=%zu", (int)res, curl_easy_strerror(res), xml.size());
+    writeLog(info);
+
     if (res != CURLE_OK || xml.empty()) return "";
 
     size_t item = xml.find("<item>");
@@ -127,16 +145,20 @@ static void saveLastTitle(const std::string& t) {
 }
 
 int main(int argc, char* argv[]) {
+    writeLog("NewSX LED started");
+    setHomeLed(true, 2); // 2 тестовых вспышки сразу при старте модуля
+
     curl_global_init(CURL_GLOBAL_DEFAULT);
     svcSleepThread(15000000000ULL);
 
     while (appletMainLoop()) {
         std::string title = fetchFirstTitle("https://rbc.ru");
         if (!title.empty()) {
+            writeLog("Title parsed OK");
             std::string prev = loadLastTitle();
             if (title != prev) {
                 saveLastTitle(title);
-                setHomeLed(true);
+                setHomeLed(true, 0);
             }
         }
         svcSleepThread(180000000000ULL);
