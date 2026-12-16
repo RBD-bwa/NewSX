@@ -13,13 +13,12 @@ jobs:
       - name: Install devkitPro & Switch libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget gnupg2 imagemagick
-          wget -q https://apt.devkitpro.org/devkitpro-keyring.pkg.tar.xz
-          sudo mkdir -p /usr/share/keyrings
-          tar -xJf devkitpro-keyring.pkg.tar.xz -O usr/share/keyrings/devkitpro-pub.gpg | sudo tee /usr/share/keyrings/devkitpro-pub.gpg >/dev/null
-          echo "deb [signed-by=/usr/share/keyrings/devkitpro-pub.gpg] https://apt.devkitpro.org stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
-          sudo apt-get update
-          sudo apt-get install -y devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
+          sudo apt-get install -y wget imagemagick
+          wget -U "dkp-apt" https://apt.devkitpro.org/install-devkitpro-pacman
+          chmod +x ./install-devkitpro-pacman
+          yes | sudo ./install-devkitpro-pacman
+          sudo dkp-pacman -Syu --noconfirm devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
+
 
       - name: Compile Main App (NRO)
         run: |
