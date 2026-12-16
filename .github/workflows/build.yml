@@ -20,7 +20,12 @@ jobs:
           sudo dkp-pacman -Syu --noconfirm devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
 
       - name: Compile Main App (NRO)
-        run: bash -lc "source /etc/profile.d/devkit-env.sh && make"
+        run: |
+          export DEVKITPRO=/opt/devkitpro
+          export DEVKITA64=/opt/devkitpro/devkitA64
+          export PORTLIBS=/opt/devkitpro/portlibs/switch
+          export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PORTLIBS/bin:$PATH
+          make
 
       - name: Embed icon.jpg into NewSX.nro
         run: |
