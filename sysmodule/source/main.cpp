@@ -37,13 +37,11 @@ extern "C" {
             .bsd_service_type    = BsdServiceType_User,
         };
         socketInitialize(&sockCfg);
-        hidInitialize();
         hidsysInitialize();
     }
 
     void __appExit(void) {
         hidsysExit();
-        hidExit();
         socketExit();
         nifmExit();
         fsdevUnmountAll();
@@ -52,15 +50,34 @@ extern "C" {
     }
 }
 
-static void writeLog(const char* msg) {
-    mkdir("sdmc:/config", 0777);
-    mkdir("sdmc:/config/NewSX", 0777);
-    FILE* f = fopen("sdmc:/config/NewSX/led_log.txt", "a");
-    if (f) {
-        fprintf(f, "%s\n", msg);
-        fclose(f);
+static void setHomeLed(bool enable, u8 cycles) {
+    HidsysNotificationLedPattern pattern;
+    memset(&pattern, 0, sizeof(pattern));
+    if (enable) {
+        pattern.baseMiniCycleDuration = 0x8;
+        pattern.totalMiniCycles = 0x2;
+        pattern.totalFullCycles = cycles;
+        pattern.startIntensity = 0x2;
+        pattern.miniCycles[0].ledIntensity = 0xF;
+        pattern.miniCycles[0].transitionSteps = 0xF;
+        pattern.miniCycles[1].ledIntensity = 0x2;
+        pattern.miniCycles[1].transitionSteps = 0xF;
+    }
+
+    HidsysUniquePadId pads[16];
+    s32 count = 0;
+    Result rc = hidsysGetUniquePadIds(pads, 16, &count);
+    char lbuf[96];
+    snprintf(lbuf, sizeof(lbuf), "LED rc=0x%x count=%d", rc, count);
+    writeLog(lbuf);
+
+    if (R_SUCCEEDED(rc)) {
+        for (s32 i = 0; i < count; i++) {
+            hidsysSetNotificationLedPattern(&pattern, pads[i]);
+        }
     }
 }
+
 
 static size_t writeCb(void* ptr, size_t size, size_t nmemb, void* userdata) {
     ((std::string*)userdata)->append((char*)ptr, size * nmemb);
