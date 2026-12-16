@@ -29,14 +29,10 @@ jobs:
           "$DEVKITPRO/tools/bin/elf2nro" NewSX.elf NewSX.nro --icon=icon_hb.jpg --nacp=NewSX.nacp
           ls -lh icon_hb.jpg NewSX.nro'
 
-      - name: Compile Background Sysmodule (NSP)
-        run: bash -lc "source /etc/profile.d/devkit-env.sh && make -C sysmodule"
-
       - name: Package SD Card Release
         run: |
           mkdir -p release/switch/NewSX release/switch/.packages
           cp NewSX.nro release/switch/NewSX/NewSX.nro
-          cp -r sysmodule/out/* release/
           cp -r package/switch/.packages/NewSX release/switch/.packages/
 
       - name: Upload NewSX-Pack
