@@ -29,7 +29,6 @@ extern "C" {
         nifmInitialize(NifmServiceType_User);
 
         static const SocketInitConfig sockCfg = {
-            .bsdsockets_version = 1,
             .tcp_tx_buf_size     = 0x8000,
             .tcp_rx_buf_size     = 0x10000,
             .tcp_tx_buf_max_size = 0x10000,
