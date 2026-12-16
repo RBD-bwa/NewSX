@@ -8,7 +8,7 @@
 #include <switch.h>
 
 #define SAMPLERATE 48000
-#define INNER_HEAP_SIZE 0x100000 // 1 МБ ОЗУ для фонового модуля
+#define INNER_HEAP_SIZE 0x80000 // 512 КБ ОЗУ для фонового модуля
 
 extern "C" {
     u32 __nx_applet_type = AppletType_None;
@@ -26,16 +26,25 @@ extern "C" {
         smInitialize();
         fsInitialize();
         fsdevMountSdmc();
-        nifmInitialize(NifmServiceType_System);
-        socketInitializeDefault();
+        nifmInitialize(NifmServiceType_User);
+
+        static const SocketInitConfig sockCfg = {
+            .bsdsockets_version = 1,
+            .tcp_tx_buf_size     = 0x8000,
+            .tcp_rx_buf_size     = 0x10000,
+            .tcp_tx_buf_max_size = 0x10000,
+            .tcp_rx_buf_max_size = 0x20000,
+            .udp_tx_buf_size     = 0x2400,
+            .udp_rx_buf_size     = 0xA500,
+            .sb_efficiency       = 1,
+            .num_bsd_sessions    = 1,
+            .bsd_service_type    = BsdServiceType_User,
+        };
+        socketInitialize(&sockCfg);
         hidsysInitialize();
-        audoutInitialize();
-        audoutStartAudioOut();
     }
 
     void __appExit(void) {
-        audoutStopAudioOut();
-        audoutExit();
         hidsysExit();
         socketExit();
         nifmExit();
@@ -44,6 +53,7 @@ extern "C" {
         smExit();
     }
 }
+
 
 struct BgConfig {
     bool isRussian = true;
@@ -181,12 +191,22 @@ void triggerBgAlert(int soundIndex, int ledStyle) {
     if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_No1, ids, 10, &total)))
         for (int i = 0; i < total; i++) hidsysSetNotificationLedPattern(&p, ids[i]);
 
-    if (soundIndex == 4) return;
+        if (soundIndex == 4) return;
+    if (R_FAILED(audoutInitialize())) return;
+    if (R_FAILED(audoutStartAudioOut())) {
+        audoutExit();
+        return;
+    }
+
     AudioOutBuffer audout_buf, *released_buf;
     u32 data_size = SAMPLERATE * 2 * 2 / 2;
     u32 buffer_size = (data_size + 0xfff) & ~0xfff;
     s16 *buf = (s16*)aligned_alloc(0x1000, buffer_size);
-    if (!buf) return;
+    if (!buf) {
+        audoutStopAudioOut();
+        audoutExit();
+        return;
+    }
     memset(buf, 0, buffer_size);
     for (int i = 0; i < SAMPLERATE / 2; i++) {
         double t = (double)i / SAMPLERATE, sample = 0.0, env = 1.0 - (t / 0.5);
@@ -203,7 +223,10 @@ void triggerBgAlert(int soundIndex, int ledStyle) {
     audoutPlayBuffer(&audout_buf, &released_buf);
     svcSleepThread(550000000ULL);
     free(buf);
+    audoutStopAudioOut();
+    audoutExit();
 }
+
 
 int main(int argc, char* argv[]) {
     curl_global_init(CURL_GLOBAL_DEFAULT);
