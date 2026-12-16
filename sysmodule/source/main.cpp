@@ -81,20 +81,19 @@ static void setHomeLed(bool enable, u8 cycles) {
         pattern.miniCycles[1].transitionSteps = 0xF;
     }
 
-    HidsysUniquePadId pads[4];
+        HidsysUniquePadId pads[4];
     s32 count = 0;
     if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_No1, pads, 4, &count))) {
         for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPatternWithConfirm(&pattern, pads[i]);
+            hidsysSetNotificationLedPattern(&pattern, pads[i]);
         }
     }
-    count = 0;
+     count = 0;
     if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_Handheld, pads, 4, &count))) {
         for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPatternWithConfirm(&pattern, pads[i]);
+            hidsysSetNotificationLedPattern(&pattern, pads[i]);
         }
     }
-}
 
 static std::string fetchFirstTitle(const char* url) {
     CURL* curl = curl_easy_init();
@@ -158,7 +157,8 @@ int main(int argc, char* argv[]) {
     svcSleepThread(15000000000ULL);
 
     while (appletMainLoop()) {
-        std::string title = fetchFirstTitle("https://rbc.ru");
+    std::string title = fetchFirstTitle("https://rssexport.rbc.ru/rbcnews/news/30/full.rss");
+
         if (!title.empty()) {
             writeLog("Title parsed OK");
             std::string prev = loadLastTitle();
