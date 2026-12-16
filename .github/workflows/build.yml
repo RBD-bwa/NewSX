@@ -14,15 +14,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y wget imagemagick
-          wget -U "dkp-apt" https://apt.devkitpro.org/install-devkitpro-pacman
+          wget -U "dkp-apt" https://devkitpro.org
           chmod +x ./install-devkitpro-pacman
           yes | sudo ./install-devkitpro-pacman
           sudo dkp-pacman -Syu --noconfirm devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
 
-
-       - name: Compile Main App (NRO)
+      - name: Compile Main App (NRO)
         run: bash -lc "source /etc/profile.d/devkit-env.sh && make"
-
 
       - name: Embed icon.jpg into NewSX.nro
         run: |
