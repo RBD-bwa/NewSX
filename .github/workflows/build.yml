@@ -14,10 +14,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y wget gnupg2 imagemagick
-          wget -q https://devkitpro.org
+          APT_URL="https://devkitpro.org"
+          wget -q "$APT_URL/devkitpro-keyring.pkg.tar.xz"
           sudo mkdir -p /usr/share/keyrings
           tar -xJf devkitpro-keyring.pkg.tar.xz -O usr/share/keyrings/devkitpro-pub.gpg | sudo tee /usr/share/keyrings/devkitpro-pub.gpg >/dev/null
-          echo "deb [signed-by=/usr/share/keyrings/devkitpro-pub.gpg] https://devkitpro.org stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
+          echo "deb [signed-by=/usr/share/keyrings/devkitpro-pub.gpg] $APT_URL stable main" | sudo tee /etc/apt/sources.list.d/devkitpro.list
           sudo apt-get update
           sudo apt-get install -y devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
 
