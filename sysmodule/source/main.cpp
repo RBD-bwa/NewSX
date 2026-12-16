@@ -5,7 +5,7 @@
 #include <sys/stat.h>
 #include <string>
 
-#define INNER_HEAP_SIZE 0x80000
+#define INNER_HEAP_SIZE 0x200000
 
 extern "C" {
     u32 __nx_applet_type = AppletType_None;
@@ -71,7 +71,7 @@ static void setHomeLed(bool enable, u8 cycles) {
     if (enable) {
         pattern.baseMiniCycleDuration = 0x8;
         pattern.totalMiniCycles = 0x2;
-        pattern.totalFullCycles = cycles; // 0 = бесконечно
+        pattern.totalFullCycles = cycles;
         pattern.startIntensity = 0x2;
         pattern.miniCycles[0].ledIntensity = 0xF;
         pattern.miniCycles[0].transitionSteps = 0xF;
@@ -79,16 +79,24 @@ static void setHomeLed(bool enable, u8 cycles) {
         pattern.miniCycles[1].transitionSteps = 0xF;
     }
 
-    HidsysUniquePadId pads[4];
-    s32 count = 0;
-    if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_Handheld, pads, 2, &count))) {
-        for (s32 i = 0; i < count; i++) hidsysSetNotificationLedPattern(&pattern, pads[i]);
-    }
-    count = 0;
-    if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_No1, pads, 2, &count))) {
-        for (s32 i = 0; i < count; i++) hidsysSetNotificationLedPattern(&pattern, pads[i]);
+    const HidNpadIdType ids[] = {
+        HidNpadIdType_Handheld,
+        HidNpadIdType_No1,
+        HidNpadIdType_No2,
+        HidNpadIdType_No3,
+        HidNpadIdType_No4
+    };
+    for (int k = 0; k < 5; k++) {
+        HidsysUniquePadId pads[4];
+        s32 count = 0;
+        if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(ids[k], pads, 4, &count))) {
+            for (s32 i = 0; i < count; i++) {
+                hidsysSetNotificationLedPattern(&pattern, pads[i]);
+            }
+        }
     }
 }
+
 
 static std::string fetchFirstTitle(const char* url) {
     CURL* curl = curl_easy_init();
@@ -152,7 +160,7 @@ int main(int argc, char* argv[]) {
     svcSleepThread(15000000000ULL);
 
     while (appletMainLoop()) {
-        std::string title = fetchFirstTitle("https://rbc.ru");
+    std::string title = fetchFirstTitle("https://rssexport.rbc.ru/rbcnews/news/30/full.rss");
         if (!title.empty()) {
             writeLog("Title parsed OK");
             std::string prev = loadLastTitle();
