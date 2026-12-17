@@ -1,0 +1,23 @@
+{
+    "name": "NewSX-sys",
+    "title_id": "0x420000000007E51E",
+    "title_id_range_min": "0x420000000007E51E",
+    "title_id_range_max": "0x420000000007E51E",
+    "main_thread_stack_size": "0x00010000",
+    "main_thread_priority": 49,
+    "default_cpu_id": 3,
+    "process_category": 0,
+    "is_retail": true,
+    "pool_partition": 2,
+    "is_64_bit": true,
+    "address_space_type": 3,
+    "filesystem_access": {
+        "permissions": "0xffffffffffffffff"
+    },
+    "service_access": [
+        "*"
+    ],
+    "svc_access": [
+        "*"
+    ]
+}
