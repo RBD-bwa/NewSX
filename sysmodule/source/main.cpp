@@ -68,11 +68,23 @@ static void triggerHomeLed(void) {
     pattern.miniCycles[0] = {0x0F, 0x08, 0x04};
     pattern.miniCycles[1] = {0x00, 0x08, 0x04};
 
+    u64 timeout = 4000000000ULL; // 4 секунды свечения
     HidsysUniquePadId pads[16];
     s32 count = 0;
+
     if (R_SUCCEEDED(hidsysGetUniquePadIds(pads, 16, &count))) {
         for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPattern(&pattern, pads[i]);
+            hidsysSetNotificationLedPatternWithTimeout(&pattern, pads[i], timeout);
+        }
+    }
+    if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_Handheld, pads, 16, &count))) {
+        for (s32 i = 0; i < count; i++) {
+            hidsysSetNotificationLedPatternWithTimeout(&pattern, pads[i], timeout);
+        }
+    }
+    if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_No1, pads, 16, &count))) {
+        for (s32 i = 0; i < count; i++) {
+            hidsysSetNotificationLedPatternWithTimeout(&pattern, pads[i], timeout);
         }
     }
 }
