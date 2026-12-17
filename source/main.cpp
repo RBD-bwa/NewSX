@@ -22,7 +22,7 @@ struct AppConfig {
     bool categories[5] = {true, true, true, false, true};
     int soundIndex = 0;
     int ledStyle = 0;
-    int vibStyle = 1;
+    int vibStyle = 0;
     std::string lastHeadline = "";
 };
 
@@ -43,7 +43,7 @@ void initRumble(void) {
 }
 
 void triggerNotificationRumble(int style) {
-    if (!g_vibReady || style == 4) return;
+    if (!g_vibReady || style == 5) return;
     auto sendAll = [&](HidVibrationValue v) {
         HidVibrationValue vals[2] = {v, v};
         hidSendVibrationValues(g_vibHandles[0], vals, 2);
@@ -52,23 +52,27 @@ void triggerNotificationRumble(int style) {
     HidVibrationValue stop = {0.0f, 160.0f, 0.0f, 320.0f};
 
     if (style == 0) {
+        HidVibrationValue click = {0.85f, 320.0f, 0.85f, 320.0f};
+        sendAll(click); svcSleepThread(60000000ULL);
+        sendAll(stop);
+    } else if (style == 1) {
         HidVibrationValue p = {0.55f, 160.0f, 0.45f, 320.0f};
         sendAll(p); svcSleepThread(180000000ULL);
         sendAll(stop); svcSleepThread(90000000ULL);
         sendAll(p); svcSleepThread(180000000ULL);
         sendAll(stop);
-    } else if (style == 1) {
+    } else if (style == 2) {
         HidVibrationValue strong = {0.85f, 160.0f, 0.70f, 320.0f};
         sendAll(strong);
         svcSleepThread(1200000000ULL);
         sendAll(stop);
-    } else if (style == 2) {
+    } else if (style == 3) {
         HidVibrationValue knock = {0.75f, 160.0f, 0.60f, 320.0f};
         for (int k = 0; k < 3; k++) {
             sendAll(knock); svcSleepThread(140000000ULL);
             sendAll(stop);  svcSleepThread(100000000ULL);
         }
-    } else if (style == 3) {
+    } else if (style == 4) {
         HidVibrationValue soft = {0.35f, 160.0f, 0.25f, 320.0f};
         sendAll(soft); svcSleepThread(450000000ULL);
         sendAll(stop); svcSleepThread(150000000ULL);
@@ -101,7 +105,7 @@ void loadConfig(AppConfig& cfg) {
         }
         else if (sscanf(line, "sound=%d", &val) == 1) cfg.soundIndex = val % 5;
         else if (sscanf(line, "led=%d", &val) == 1) cfg.ledStyle = val % 3;
-        else if (sscanf(line, "vib=%d", &val) == 1) cfg.vibStyle = val % 5;
+        else if (sscanf(line, "vib=%d", &val) == 1) cfg.vibStyle = val % 6;
         else if (strncmp(line, "last=", 5) == 0) {
             cfg.lastHeadline = line + 5;
             while (!cfg.lastHeadline.empty() && (cfg.lastHeadline.back() == '\n' || cfg.lastHeadline.back() == '\r'))
@@ -135,7 +139,6 @@ std::string fetchUrl(const char* url) {
     curl_easy_cleanup(curl);
     return response;
 }
-
 std::string cleanXmlText(std::string raw) {
     size_t cdata = raw.find("<![CDATA[");
     if (cdata != std::string::npos) {
@@ -277,9 +280,23 @@ void triggerHomeLed(int style) {
 
 void triggerAllAlerts(const AppConfig& cfg) {
     triggerHomeLed(cfg.ledStyle);
+    if (g_vibReady && cfg.vibStyle != 5) {
+        HidVibrationValue v = (cfg.vibStyle == 0) ? HidVibrationValue{0.85f, 320.0f, 0.85f, 320.0f}
+                            : (cfg.vibStyle == 4) ? HidVibrationValue{0.35f, 160.0f, 0.25f, 320.0f}
+                                                  : HidVibrationValue{0.75f, 160.0f, 0.60f, 320.0f};
+        HidVibrationValue vals[2] = {v, v};
+        hidSendVibrationValues(g_vibHandles[0], vals, 2);
+        hidSendVibrationValues(g_vibHandles[1], vals, 2);
+    }
     playNotificationSound(cfg.soundIndex);
-    triggerNotificationRumble(cfg.vibStyle);
+    if (g_vibReady) {
+        HidVibrationValue stop = {0.0f, 160.0f, 0.0f, 320.0f};
+        HidVibrationValue zeros[2] = {stop, stop};
+        hidSendVibrationValues(g_vibHandles[0], zeros, 2);
+        hidSendVibrationValues(g_vibHandles[1], zeros, 2);
+    }
 }
+
 int main(int argc, char* argv[]) {
     plInitialize(PlServiceType_User);
     nifmInitialize(NifmServiceType_User);
@@ -319,8 +336,8 @@ int main(int argc, char* argv[]) {
     const char* sndEN[5] = {"Short Chime", "Double Beep", "DedSec Synth", "Soft Bell", "Silent"};
     const char* ledRU[3] = {"Пульс", "Быстрая вспышка", "Плавное дыхание"};
     const char* ledEN[3] = {"Pulse", "Fast Blink", "Smooth Breathe"};
-    const char* vibRU[5] = {"Двойной импульс", "Долгая волна (1.2с)", "Тройной стук", "Мягкий пульс", "Без вибрации"};
-    const char* vibEN[5] = {"Double Pulse", "Long Wave (1.2s)", "Triple Knock", "Soft Pulse", "No Rumble"};
+    const char* vibRU[6] = {"Быстрый клик (60мс)", "Двойной импульс", "Долгая волна (1.2с)", "Тройной стук", "Мягкий пульс", "Без вибрации"};
+    const char* vibEN[6] = {"Quick Click (60ms)", "Double Pulse", "Long Wave (1.2s)", "Triple Knock", "Soft Pulse", "No Rumble"};
 
     SDL_Color cBlack = {0, 0, 0, 255}, cCard = {18, 18, 18, 255}, cSel = {36, 36, 36, 255};
     SDL_Color cWhite = {255, 255, 255, 255}, cGray = {150, 150, 150, 255}, cBorder = {75, 75, 75, 255};
@@ -376,7 +393,6 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-
         if (viewState == 0) {
             if (kDown & HidNpadButton_Down) cursor = (cursor + 1) % 9;
             if (kDown & HidNpadButton_Up) cursor = (cursor + 8) % 9;
@@ -387,7 +403,7 @@ int main(int argc, char* argv[]) {
                 if (cursor < 5) cfg.categories[cursor] = !cfg.categories[cursor];
                 else if (cursor == 5) cfg.isRussian = !cfg.isRussian;
                 else if (cursor == 6) { cfg.soundIndex = (cfg.soundIndex + 1) % 5; playNotificationSound(cfg.soundIndex); }
-                else if (cursor == 7) { cfg.vibStyle = (cfg.vibStyle + 1) % 5; triggerNotificationRumble(cfg.vibStyle); }
+                else if (cursor == 7) { cfg.vibStyle = (cfg.vibStyle + 1) % 6; triggerNotificationRumble(cfg.vibStyle); }
                 else if (cursor == 8) { cfg.ledStyle = (cfg.ledStyle + 1) % 3; triggerHomeLed(cfg.ledStyle); }
                 saveConfig(cfg);
             }
@@ -443,7 +459,7 @@ int main(int argc, char* argv[]) {
         drawRect(0, 0, SCREEN_W, SCREEN_H, cBlack);
         drawRect(0, 80, SCREEN_W, 2, cWhite);
         drawText(fontBig, "NewSX", 45, 22, cWhite);
-        drawText(fontMed, cfg.isRussian ? "v1.1  //  Фоновый мониторинг (90с), звук и HD Rumble" : "v1.1  //  Background Monitor (90s), Sound & HD Rumble", 170, 28, cGray);
+        drawText(fontMed, cfg.isRussian ? "v1.2  //  Синхронный отклик, 6 режимов HD Rumble и фон 90с" : "v1.2  //  Sync Alert, 6 HD Rumble Modes & 90s BG", 170, 28, cGray);
 
         if (autoMonitor) {
             int leftSec = 90 - (int)((SDL_GetTicks() - lastPollTick) / 1000);
