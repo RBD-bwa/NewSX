@@ -10,6 +10,13 @@
 #define INNER_HEAP_SIZE 0x200000
 #define SAMPLERATE 48000
 
+struct BgConfig {
+    bool isRussian = true;
+    int soundIndex = 0;
+    int ledStyle = 0;
+    int vibStyle = 1; // По умолчанию: долгая мощная вибрация
+};
+
 extern "C" {
     u32 __nx_applet_type = AppletType_None;
     u32 __nx_fs_num_sessions = 1;
@@ -53,43 +60,54 @@ extern "C" {
     }
 }
 
+static BgConfig loadBgConfig(void) {
+    BgConfig cfg;
+    FILE* f = fopen("sdmc:/config/NewSX/config.ini", "r");
+    if (!f) return cfg;
+    char line[512];
+    while (fgets(line, sizeof(line), f)) {
+        int val = 0;
+        if (sscanf(line, "lang=%d", &val) == 1) cfg.isRussian = (val == 1);
+        else if (sscanf(line, "sound=%d", &val) == 1) cfg.soundIndex = val % 5;
+        else if (sscanf(line, "led=%d", &val) == 1) cfg.ledStyle = val % 3;
+        else if (sscanf(line, "vib=%d", &val) == 1) cfg.vibStyle = val % 5;
+    }
+    fclose(f);
+    return cfg;
+}
+
 static size_t writeCb(void* ptr, size_t size, size_t nmemb, void* userdata) {
     ((std::string*)userdata)->append((char*)ptr, size * nmemb);
     return size * nmemb;
 }
 
-static void triggerHomeLed(void) {
-    HidsysNotificationLedPattern pattern;
-    memset(&pattern, 0, sizeof(pattern));
-    pattern.baseMiniCycleDuration = 0x04;
-    pattern.totalMiniCycles = 0x04;
-    pattern.totalFullCycles = 0x04;
-    pattern.startIntensity = 0x02;
-    pattern.miniCycles[0] = {0x0F, 0x08, 0x04};
-    pattern.miniCycles[1] = {0x00, 0x08, 0x04};
+static void triggerHomeLed(int style) {
+    HidsysNotificationLedPattern p;
+    memset(&p, 0, sizeof(p));
+    if (style == 0) {
+        p.baseMiniCycleDuration = 0x04; p.totalMiniCycles = 0x04; p.totalFullCycles = 0x04; p.startIntensity = 0x02;
+        p.miniCycles[0] = {0x0F, 0x08, 0x04}; p.miniCycles[1] = {0x00, 0x08, 0x04};
+    } else if (style == 1) {
+        p.baseMiniCycleDuration = 0x02; p.totalMiniCycles = 0x02; p.totalFullCycles = 0x06; p.startIntensity = 0x0F;
+        p.miniCycles[0] = {0x0F, 0x01, 0x02}; p.miniCycles[1] = {0x00, 0x01, 0x02};
+    } else {
+        p.baseMiniCycleDuration = 0x08; p.totalMiniCycles = 0x02; p.totalFullCycles = 0x04; p.startIntensity = 0x00;
+        p.miniCycles[0] = {0x0F, 0x0F, 0x08}; p.miniCycles[1] = {0x00, 0x0F, 0x08};
+    }
 
-    u64 timeout = 4000000000ULL; // 4 секунды свечения
+    u64 timeout = 4000000000ULL;
     HidsysUniquePadId pads[16];
     s32 count = 0;
-
     if (R_SUCCEEDED(hidsysGetUniquePadIds(pads, 16, &count))) {
-        for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPatternWithTimeout(&pattern, pads[i], timeout);
-        }
-    }
-    if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_Handheld, pads, 16, &count))) {
-        for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPatternWithTimeout(&pattern, pads[i], timeout);
-        }
+        for (s32 i = 0; i < count; i++) hidsysSetNotificationLedPatternWithTimeout(&p, pads[i], timeout);
     }
     if (R_SUCCEEDED(hidsysGetUniquePadsFromNpad(HidNpadIdType_No1, pads, 16, &count))) {
-        for (s32 i = 0; i < count; i++) {
-            hidsysSetNotificationLedPatternWithTimeout(&pattern, pads[i], timeout);
-        }
+        for (s32 i = 0; i < count; i++) hidsysSetNotificationLedPatternWithTimeout(&p, pads[i], timeout);
     }
 }
 
-static void playChime(void) {
+static void playChime(int style) {
+    if (style == 4) return;
     if (R_FAILED(audoutInitialize())) return;
     if (R_FAILED(audoutStartAudioOut())) {
         audoutExit();
@@ -103,9 +121,13 @@ static void playChime(void) {
     if (buf) {
         memset(buf, 0, buffer_size);
         for (int i = 0; i < SAMPLERATE / 2; i++) {
-            double t = (double)i / SAMPLERATE;
-            double env = 1.0 - (t / 0.5);
-            double sample = sin(2.0 * M_PI * ((t < 0.15) ? 880.0 : 1318.5) * t) * env * 0.4;
+            double t = (double)i / SAMPLERATE, sample = 0.0, env = 1.0 - (t / 0.5);
+            if (style == 0) sample = sin(2.0 * M_PI * ((t < 0.15) ? 880.0 : 1318.5) * t) * env * 0.45;
+            else if (style == 1) sample = ((t < 0.12) || (t > 0.20 && t < 0.32)) ? sin(2.0 * M_PI * 1046.5 * t) * 0.45 : 0.0;
+            else if (style == 2) {
+                double f = (t < 0.1) ? 440.0 : ((t < 0.25) ? 554.37 : 659.25);
+                sample = (sin(2.0 * M_PI * f * t) + 0.5 * sin(4.0 * M_PI * f * t)) * env * 0.35;
+            } else if (style == 3) sample = sin(2.0 * M_PI * 784.0 * t) * exp(-t * 6.0) * 0.55;
             s16 val = (s16)(sample * 32767.0);
             buf[i * 2] = buf[i * 2 + 1] = val;
         }
@@ -119,41 +141,60 @@ static void playChime(void) {
     audoutExit();
 }
 
-static void triggerRumble(void) {
+static void triggerRumble(int style) {
+    if (style == 4) return;
     if (R_FAILED(hidInitialize())) return;
 
     HidVibrationDeviceHandle vib[2][2];
     hidInitializeVibrationDevices(vib[0], 2, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
     hidInitializeVibrationDevices(vib[1], 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
 
-    HidVibrationValue pulse = {0.45f, 160.0f, 0.35f, 320.0f};
-    HidVibrationValue stop  = {0.0f,  160.0f, 0.0f,  320.0f};
-    HidVibrationValue vals[2]  = {pulse, pulse};
-    HidVibrationValue zeros[2] = {stop, stop};
+    auto sendAll = [&](HidVibrationValue v) {
+        HidVibrationValue vals[2] = {v, v};
+        hidSendVibrationValues(vib[0], vals, 2);
+        hidSendVibrationValues(vib[1], vals, 2);
+    };
 
-    hidSendVibrationValues(vib[0], vals, 2);
-    hidSendVibrationValues(vib[1], vals, 2);
-    svcSleepThread(180000000ULL);
-    hidSendVibrationValues(vib[0], zeros, 2);
-    hidSendVibrationValues(vib[1], zeros, 2);
-    svcSleepThread(90000000ULL);
-    hidSendVibrationValues(vib[0], vals, 2);
-    hidSendVibrationValues(vib[1], vals, 2);
-    svcSleepThread(180000000ULL);
-    hidSendVibrationValues(vib[0], zeros, 2);
-    hidSendVibrationValues(vib[1], zeros, 2);
+    HidVibrationValue stop = {0.0f, 160.0f, 0.0f, 320.0f};
+
+    if (style == 0) { // Двойной импульс
+        HidVibrationValue p = {0.55f, 160.0f, 0.45f, 320.0f};
+        sendAll(p); svcSleepThread(180000000ULL);
+        sendAll(stop); svcSleepThread(90000000ULL);
+        sendAll(p); svcSleepThread(180000000ULL);
+        sendAll(stop);
+    } else if (style == 1) { // Долгая мощная волна (1.2 сек)
+        HidVibrationValue strong = {0.85f, 160.0f, 0.70f, 320.0f};
+        sendAll(strong);
+        svcSleepThread(1200000000ULL);
+        sendAll(stop);
+    } else if (style == 2) { // Тройной стук
+        HidVibrationValue knock = {0.75f, 160.0f, 0.60f, 320.0f};
+        for (int k = 0; k < 3; k++) {
+            sendAll(knock); svcSleepThread(140000000ULL);
+            sendAll(stop);  svcSleepThread(100000000ULL);
+        }
+    } else if (style == 3) { // Мягкий длинный пульс
+        HidVibrationValue soft = {0.35f, 160.0f, 0.25f, 320.0f};
+        sendAll(soft); svcSleepThread(450000000ULL);
+        sendAll(stop); svcSleepThread(150000000ULL);
+        sendAll(soft); svcSleepThread(450000000ULL);
+        sendAll(stop);
+    }
 
     hidExit();
 }
 
-static void triggerBackgroundAlert(void) {
-    triggerHomeLed();
-    playChime();
-    triggerRumble();
+static void triggerBackgroundAlert(const BgConfig& cfg) {
+    triggerHomeLed(cfg.ledStyle);
+    playChime(cfg.soundIndex);
+    triggerRumble(cfg.vibStyle);
 }
 
-static std::string fetchFirstTitle(void) {
-    std::string url = std::string("https://") + "rssexport.rbc.ru" + "/rbcnews/news/30/full.rss";
+static std::string fetchFirstTitle(bool isRussian) {
+    std::string url = isRussian
+        ? (std::string("https://") + "rssexport.rbc.ru" + "/rbcnews/news/30/full.rss")
+        : (std::string("http://") + "feeds.bbci.co.uk" + "/news/world/rss.xml");
     CURL* curl = curl_easy_init();
     if (!curl) return "";
     std::string xml;
@@ -170,7 +211,7 @@ static std::string fetchFirstTitle(void) {
     curl_easy_cleanup(curl);
 
     if (res != CURLE_OK || xml.empty()) return "";
-    size_t item = xml.find("<item>");
+    size_t item = xml.find("<item");
     if (item == std::string::npos) return "";
     size_t ts = xml.find("<title", item);
     if (ts == std::string::npos) return "";
@@ -204,15 +245,17 @@ int main(int argc, char* argv[]) {
     svcSleepThread(15000000000ULL);
 
     while (appletMainLoop()) {
-        std::string title = fetchFirstTitle();
+        BgConfig cfg = loadBgConfig();
+        std::string title = fetchFirstTitle(cfg.isRussian);
         if (!title.empty()) {
             std::string prev = loadLastTitle();
             if (title != prev) {
                 saveLastTitle(title);
-                triggerBackgroundAlert();
+                triggerBackgroundAlert(cfg);
             }
         }
-        svcSleepThread(180000000000ULL);
+        // Интервал проверки: ровно 90 секунд (1 минута 30 секунд)
+        svcSleepThread(90000000000ULL);
     }
 
     curl_global_cleanup();
