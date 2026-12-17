@@ -14,7 +14,7 @@ struct BgConfig {
     bool isRussian = true;
     int soundIndex = 0;
     int ledStyle = 0;
-    int vibStyle = 1; // По умолчанию: долгая мощная вибрация
+    int vibStyle = 0; // По умолчанию: Быстрый клик (60мс)
 };
 
 extern "C" {
@@ -70,7 +70,7 @@ static BgConfig loadBgConfig(void) {
         if (sscanf(line, "lang=%d", &val) == 1) cfg.isRussian = (val == 1);
         else if (sscanf(line, "sound=%d", &val) == 1) cfg.soundIndex = val % 5;
         else if (sscanf(line, "led=%d", &val) == 1) cfg.ledStyle = val % 3;
-        else if (sscanf(line, "vib=%d", &val) == 1) cfg.vibStyle = val % 5;
+        else if (sscanf(line, "vib=%d", &val) == 1) cfg.vibStyle = val % 6;
     }
     fclose(f);
     return cfg;
@@ -105,90 +105,98 @@ static void triggerHomeLed(int style) {
         for (s32 i = 0; i < count; i++) hidsysSetNotificationLedPatternWithTimeout(&p, pads[i], timeout);
     }
 }
+static void triggerSyncAlert(const BgConfig& cfg) {
+    // 1. Сразу зажигаем LED кнопки Home
+    triggerHomeLed(cfg.ledStyle);
 
-static void playChime(int style) {
-    if (style == 4) return;
-    if (R_FAILED(audoutInitialize())) return;
-    if (R_FAILED(audoutStartAudioOut())) {
-        audoutExit();
-        return;
-    }
-
+    // 2. Подготавливаем звук заранее (до старта вибрации, чтобы не было задержки)
+    bool hasAudio = false;
     AudioOutBuffer audout_buf, *released_buf;
-    u32 data_size = SAMPLERATE * 2 * 2 / 2;
-    u32 buffer_size = (data_size + 0xfff) & ~0xfff;
-    s16* buf = (s16*)aligned_alloc(0x1000, buffer_size);
-    if (buf) {
-        memset(buf, 0, buffer_size);
-        for (int i = 0; i < SAMPLERATE / 2; i++) {
-            double t = (double)i / SAMPLERATE, sample = 0.0, env = 1.0 - (t / 0.5);
-            if (style == 0) sample = sin(2.0 * M_PI * ((t < 0.15) ? 880.0 : 1318.5) * t) * env * 0.45;
-            else if (style == 1) sample = ((t < 0.12) || (t > 0.20 && t < 0.32)) ? sin(2.0 * M_PI * 1046.5 * t) * 0.45 : 0.0;
-            else if (style == 2) {
-                double f = (t < 0.1) ? 440.0 : ((t < 0.25) ? 554.37 : 659.25);
-                sample = (sin(2.0 * M_PI * f * t) + 0.5 * sin(4.0 * M_PI * f * t)) * env * 0.35;
-            } else if (style == 3) sample = sin(2.0 * M_PI * 784.0 * t) * exp(-t * 6.0) * 0.55;
-            s16 val = (s16)(sample * 32767.0);
-            buf[i * 2] = buf[i * 2 + 1] = val;
+    s16* buf = NULL;
+    if (cfg.soundIndex != 4 && R_SUCCEEDED(audoutInitialize())) {
+        if (R_SUCCEEDED(audoutStartAudioOut())) {
+            u32 data_size = SAMPLERATE * 2 * 2 / 2;
+            u32 buffer_size = (data_size + 0xfff) & ~0xfff;
+            buf = (s16*)aligned_alloc(0x1000, buffer_size);
+            if (buf) {
+                memset(buf, 0, buffer_size);
+                for (int i = 0; i < SAMPLERATE / 2; i++) {
+                    double t = (double)i / SAMPLERATE, sample = 0.0, env = 1.0 - (t / 0.5);
+                    if (cfg.soundIndex == 0) sample = sin(2.0 * M_PI * ((t < 0.15) ? 880.0 : 1318.5) * t) * env * 0.45;
+                    else if (cfg.soundIndex == 1) sample = ((t < 0.12) || (t > 0.20 && t < 0.32)) ? sin(2.0 * M_PI * 1046.5 * t) * 0.45 : 0.0;
+                    else if (cfg.soundIndex == 2) {
+                        double f = (t < 0.1) ? 440.0 : ((t < 0.25) ? 554.37 : 659.25);
+                        sample = (sin(2.0 * M_PI * f * t) + 0.5 * sin(4.0 * M_PI * f * t)) * env * 0.35;
+                    } else if (cfg.soundIndex == 3) sample = sin(2.0 * M_PI * 784.0 * t) * exp(-t * 6.0) * 0.55;
+                    s16 val = (s16)(sample * 32767.0);
+                    buf[i * 2] = buf[i * 2 + 1] = val;
+                }
+                audout_buf = {NULL, buf, buffer_size, data_size, 0};
+                hasAudio = true;
+            } else {
+                audoutStopAudioOut();
+                audoutExit();
+            }
+        } else {
+            audoutExit();
         }
-        audout_buf = {NULL, buf, buffer_size, data_size, 0};
-        audoutPlayBuffer(&audout_buf, &released_buf);
-        svcSleepThread(550000000ULL);
-        free(buf);
     }
 
-    audoutStopAudioOut();
-    audoutExit();
-}
-
-static void triggerRumble(int style) {
-    if (style == 4) return;
-    if (R_FAILED(hidInitialize())) return;
-
+    // 3. Инициализируем HD Rumble заранее
+    bool hasHid = (cfg.vibStyle != 5 && R_SUCCEEDED(hidInitialize()));
     HidVibrationDeviceHandle vib[2][2];
-    hidInitializeVibrationDevices(vib[0], 2, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
-    hidInitializeVibrationDevices(vib[1], 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
+    if (hasHid) {
+        hidInitializeVibrationDevices(vib[0], 2, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
+        hidInitializeVibrationDevices(vib[1], 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
+    }
 
     auto sendAll = [&](HidVibrationValue v) {
+        if (!hasHid) return;
         HidVibrationValue vals[2] = {v, v};
         hidSendVibrationValues(vib[0], vals, 2);
         hidSendVibrationValues(vib[1], vals, 2);
     };
-
     HidVibrationValue stop = {0.0f, 160.0f, 0.0f, 320.0f};
 
-    if (style == 0) { // Двойной импульс
+    // 4. ОДНОВРЕМЕННЫЙ СТАРТ ЗВУКА И ВИБРАЦИИ В ОДНУ МИЛЛИСЕКУНДУ!
+    if (hasAudio) audoutPlayBuffer(&audout_buf, &released_buf);
+
+    if (cfg.vibStyle == 0) { // Быстрый клик (60мс)
+        HidVibrationValue click = {0.85f, 320.0f, 0.85f, 320.0f};
+        sendAll(click); svcSleepThread(60000000ULL);
+        sendAll(stop);  if (hasAudio) svcSleepThread(490000000ULL);
+    } else if (cfg.vibStyle == 1) { // Двойной импульс
         HidVibrationValue p = {0.55f, 160.0f, 0.45f, 320.0f};
-        sendAll(p); svcSleepThread(180000000ULL);
+        sendAll(p);    svcSleepThread(180000000ULL);
         sendAll(stop); svcSleepThread(90000000ULL);
-        sendAll(p); svcSleepThread(180000000ULL);
-        sendAll(stop);
-    } else if (style == 1) { // Долгая мощная волна (1.2 сек)
+        sendAll(p);    svcSleepThread(180000000ULL);
+        sendAll(stop); if (hasAudio) svcSleepThread(100000000ULL);
+    } else if (cfg.vibStyle == 2) { // Долгая волна (1.2с)
         HidVibrationValue strong = {0.85f, 160.0f, 0.70f, 320.0f};
-        sendAll(strong);
-        svcSleepThread(1200000000ULL);
+        sendAll(strong); svcSleepThread(1200000000ULL);
         sendAll(stop);
-    } else if (style == 2) { // Тройной стук
+    } else if (cfg.vibStyle == 3) { // Тройной стук
         HidVibrationValue knock = {0.75f, 160.0f, 0.60f, 320.0f};
         for (int k = 0; k < 3; k++) {
             sendAll(knock); svcSleepThread(140000000ULL);
             sendAll(stop);  svcSleepThread(100000000ULL);
         }
-    } else if (style == 3) { // Мягкий длинный пульс
+    } else if (cfg.vibStyle == 4) { // Мягкий пульс
         HidVibrationValue soft = {0.35f, 160.0f, 0.25f, 320.0f};
         sendAll(soft); svcSleepThread(450000000ULL);
         sendAll(stop); svcSleepThread(150000000ULL);
         sendAll(soft); svcSleepThread(450000000ULL);
         sendAll(stop);
+    } else if (hasAudio) {
+        svcSleepThread(550000000ULL);
     }
 
-    hidExit();
-}
-
-static void triggerBackgroundAlert(const BgConfig& cfg) {
-    triggerHomeLed(cfg.ledStyle);
-    playChime(cfg.soundIndex);
-    triggerRumble(cfg.vibStyle);
+    if (hasHid) hidExit();
+    if (hasAudio) {
+        free(buf);
+        audoutStopAudioOut();
+        audoutExit();
+    }
 }
 
 static std::string fetchFirstTitle(bool isRussian) {
@@ -251,10 +259,9 @@ int main(int argc, char* argv[]) {
             std::string prev = loadLastTitle();
             if (title != prev) {
                 saveLastTitle(title);
-                triggerBackgroundAlert(cfg);
+                triggerSyncAlert(cfg);
             }
         }
-        // Интервал проверки: ровно 90 секунд (1 минута 30 секунд)
         svcSleepThread(90000000000ULL);
     }
 
