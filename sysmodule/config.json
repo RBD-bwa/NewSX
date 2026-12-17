@@ -1,12 +1,9 @@
 {
     "name": "NewSX-sys",
-    "title_id": "0x420000000007E51E",
-    "title_id_range_min": "0x420000000007E51E",
-    "title_id_range_max": "0x420000000007E51E",
+    "program_id": "0x420000000007E51E",
     "main_thread_stack_size": "0x00010000",
     "main_thread_priority": 49,
     "default_cpu_id": 3,
-    "process_category": 0,
     "is_retail": true,
     "pool_partition": 2,
     "is_64_bit": true,
@@ -17,7 +14,30 @@
     "service_access": [
         "*"
     ],
-    "svc_access": [
-        "*"
+    "kernel_capabilities": [
+        {
+            "type": "kernel_flags",
+            "value": {
+                "highest_thread_priority": 63,
+                "lowest_thread_priority": 24,
+                "lowest_cpu_id": 0,
+                "highest_cpu_id": 3
+            }
+        },
+        {
+            "type": "min_kernel_version",
+            "value": "0x0030"
+        },
+        {
+            "type": "handle_table_size",
+            "value": 512
+        },
+        {
+            "type": "debug_flags",
+            "value": {
+                "allow_debug": false,
+                "force_debug": true
+            }
+        }
     ]
 }
