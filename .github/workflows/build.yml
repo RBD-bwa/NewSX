@@ -14,10 +14,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y wget imagemagick
-          wget -U "dkp-apt" https://apt.devkitpro.org/install-devkitpro-pacman
+          HOST="apt.devkitpro.org"
+          wget -U "dkp-apt" "https://$HOST/install-devkitpro-pacman"
           chmod +x ./install-devkitpro-pacman
           yes | sudo ./install-devkitpro-pacman
-          sudo dkp-pacman -Syu --noconfirm devkitA64 libnx switch-tools switch-examples switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
+          sudo dkp-pacman -Syu --noconfirm devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
 
       - name: Compile Main App (NRO)
         run: |
@@ -35,11 +36,42 @@ jobs:
           export PORTLIBS=/opt/devkitpro/portlibs/switch
           export LIBNX=/opt/devkitpro/libnx
           export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PORTLIBS/bin:$PATH
-          TEMPLATE_JSON=$(find /opt/devkitpro -name "config.json" | grep -E "template|sysmodule|simple" | head -n 1)
-          echo "Using template: $TEMPLATE_JSON"
-          cp "$TEMPLATE_JSON" sysmodule/config.json
-          sed -i 's/0x0100000000000000/0x420000000007E51E/g' sysmodule/config.json
-          sed -i 's/0x0100000000001000/0x420000000007E51E/g' sysmodule/config.json
+          python3 -c '
+          import json
+          svcs = {f"svc_{hex(i)}": hex(i) for i in range(0x01, 0x80)}
+          cfg = {
+              "name": "NewSX-sys",
+              "program_id": "0x420000000007E51E",
+              "program_id_range_min": "0x420000000007E51E",
+              "program_id_range_max": "0x420000000007E51E",
+              "main_thread_stack_size": "0x00010000",
+              "main_thread_priority": 49,
+              "default_cpu_id": 3,
+              "process_category": 0,
+              "is_retail": True,
+              "pool_partition": 2,
+              "is_64_bit": True,
+              "address_space_type": 3,
+              "system_resource_size": "0x00000000",
+              "version": "0x00000000",
+              "optimize_memory_allocation": False,
+              "disable_device_address_space_merge": False,
+              "enable_alias_region_extra_size": False,
+              "prevent_code_reads": False,
+              "signature_key_generation": 0,
+              "filesystem_access": {"permissions": "0xffffffffffffffff"},
+              "service_access": ["*"],
+              "kernel_capabilities": [
+                  {"type": "kernel_flags", "value": {"highest_thread_priority": 63, "lowest_thread_priority": 24, "lowest_cpu_id": 0, "highest_cpu_id": 3}},
+                  {"type": "syscalls", "value": svcs},
+                  {"type": "min_kernel_version", "value": "0x0030"},
+                  {"type": "handle_table_size", "value": 512},
+                  {"type": "debug_flags", "value": {"allow_debug": False, "force_debug": True}}
+              ]
+          }
+          with open("sysmodule/config.json", "w") as f:
+              json.dump(cfg, f, indent=4)
+          '
           make -C sysmodule
 
       - name: Embed icon.jpg into NewSX.nro
