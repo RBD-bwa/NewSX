@@ -14,10 +14,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y wget imagemagick
-          wget -U "dkp-apt" https://apt.devkitpro.org/install-devkitpro-pacman
+          wget -U "dkp-apt" https://devkitpro.org
           chmod +x ./install-devkitpro-pacman
           yes | sudo ./install-devkitpro-pacman
-          sudo dkp-pacman -Syu --noconfirm devkitA64 libnx switch-tools switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
+          sudo dkp-pacman -Syu --noconfirm devkitA64 libnx switch-tools switch-examples switch-sdl2 switch-sdl2_ttf switch-sdl2_image switch-curl switch-mbedtls switch-freetype switch-libjpeg-turbo switch-libpng switch-zlib switch-bzip2
 
       - name: Compile Main App (NRO)
         run: |
@@ -35,6 +35,11 @@ jobs:
           export PORTLIBS=/opt/devkitpro/portlibs/switch
           export LIBNX=/opt/devkitpro/libnx
           export PATH=$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PORTLIBS/bin:$PATH
+          TEMPLATE_JSON=$(find /opt/devkitpro -name "config.json" | grep -E "template|sysmodule|simple" | head -n 1)
+          echo "Using template: $TEMPLATE_JSON"
+          cp "$TEMPLATE_JSON" sysmodule/config.json
+          sed -i 's/0x0100000000000000/0x420000000007E51E/g' sysmodule/config.json
+          sed -i 's/0x0100000000001000/0x420000000007E51E/g' sysmodule/config.json
           make -C sysmodule
 
       - name: Embed icon.jpg into NewSX.nro
