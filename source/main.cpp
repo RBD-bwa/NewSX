@@ -459,7 +459,7 @@ int main(int argc, char* argv[]) {
         drawRect(0, 0, SCREEN_W, SCREEN_H, cBlack);
         drawRect(0, 80, SCREEN_W, 2, cWhite);
         drawText(fontBig, "NewSX", 45, 22, cWhite);
-        drawText(fontMed, cfg.isRussian ? "v1.2  //  Синхронный отклик, 6 режимов HD Rumble и фон 90с" : "v1.2  //  Sync Alert, 6 HD Rumble Modes & 90s BG", 170, 28, cGray);
+        drawText(fontMed, cfg.isRussian ? "v1.3  //  Программа для отслеживания новостей - Автор: P747" : "v1.3  //  News tracking program - Author: P747", 170, 28, cGray);
 
         if (autoMonitor) {
             int leftSec = 90 - (int)((SDL_GetTicks() - lastPollTick) / 1000);
@@ -485,7 +485,7 @@ int main(int argc, char* argv[]) {
                     on ? 512 : 504, y + 22, on ? cBlack : cGray);
             }
 
-            drawText(fontSmall, cfg.isRussian ? "НАСТРОЙКИ ФОНА И ПРИЛОЖЕНИЯ (СОХРАНЯЮТСЯ)" : "BACKGROUND & APP SETTINGS (SAVED)", 655, 108, cGray);
+            drawText(fontSmall, cfg.isRussian ? "НАСТРОЙКИ ФОНА И ПРИЛОЖЕНИЯ" : "BACKGROUND & APP SETTINGS", 655, 108, cGray);
             int ys[4] = {148, 232, 316, 400};
             const char* lbl[4] = {
                 cfg.isRussian ? "Язык новостей и интерфейса" : "News & Interface Language",
