@@ -44,6 +44,8 @@ all: $(BUILD)
 	@mkdir -p out/atmosphere/contents/$(TITLE_ID)/flags
 	@cp $(TARGET).nsp out/atmosphere/contents/$(TITLE_ID)/exefs.nsp
 	@cp toolbox.json out/atmosphere/contents/$(TITLE_ID)/toolbox.json
+	@touch out/atmosphere/contents/$(TITLE_ID)/flags/boot2.flag
+
 
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
