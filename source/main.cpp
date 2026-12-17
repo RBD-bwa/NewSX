@@ -22,6 +22,7 @@ struct AppConfig {
     bool categories[5] = {true, true, true, false, true};
     int soundIndex = 0;
     int ledStyle = 0;
+    int vibStyle = 1;
     std::string lastHeadline = "";
 };
 
@@ -41,24 +42,39 @@ void initRumble(void) {
     g_vibReady = true;
 }
 
-void triggerNotificationRumble(void) {
-    if (!g_vibReady) return;
-    HidVibrationValue pulse = {0.45f, 160.0f, 0.35f, 320.0f};
-    HidVibrationValue stop  = {0.0f,  160.0f, 0.0f,  320.0f};
-    HidVibrationValue vals[2] = {pulse, pulse};
-    HidVibrationValue zeros[2] = {stop, stop};
+void triggerNotificationRumble(int style) {
+    if (!g_vibReady || style == 4) return;
+    auto sendAll = [&](HidVibrationValue v) {
+        HidVibrationValue vals[2] = {v, v};
+        hidSendVibrationValues(g_vibHandles[0], vals, 2);
+        hidSendVibrationValues(g_vibHandles[1], vals, 2);
+    };
+    HidVibrationValue stop = {0.0f, 160.0f, 0.0f, 320.0f};
 
-    hidSendVibrationValues(g_vibHandles[0], vals, 2);
-    hidSendVibrationValues(g_vibHandles[1], vals, 2);
-    svcSleepThread(180000000ULL);
-    hidSendVibrationValues(g_vibHandles[0], zeros, 2);
-    hidSendVibrationValues(g_vibHandles[1], zeros, 2);
-    svcSleepThread(90000000ULL);
-    hidSendVibrationValues(g_vibHandles[0], vals, 2);
-    hidSendVibrationValues(g_vibHandles[1], vals, 2);
-    svcSleepThread(180000000ULL);
-    hidSendVibrationValues(g_vibHandles[0], zeros, 2);
-    hidSendVibrationValues(g_vibHandles[1], zeros, 2);
+    if (style == 0) {
+        HidVibrationValue p = {0.55f, 160.0f, 0.45f, 320.0f};
+        sendAll(p); svcSleepThread(180000000ULL);
+        sendAll(stop); svcSleepThread(90000000ULL);
+        sendAll(p); svcSleepThread(180000000ULL);
+        sendAll(stop);
+    } else if (style == 1) {
+        HidVibrationValue strong = {0.85f, 160.0f, 0.70f, 320.0f};
+        sendAll(strong);
+        svcSleepThread(1200000000ULL);
+        sendAll(stop);
+    } else if (style == 2) {
+        HidVibrationValue knock = {0.75f, 160.0f, 0.60f, 320.0f};
+        for (int k = 0; k < 3; k++) {
+            sendAll(knock); svcSleepThread(140000000ULL);
+            sendAll(stop);  svcSleepThread(100000000ULL);
+        }
+    } else if (style == 3) {
+        HidVibrationValue soft = {0.35f, 160.0f, 0.25f, 320.0f};
+        sendAll(soft); svcSleepThread(450000000ULL);
+        sendAll(stop); svcSleepThread(150000000ULL);
+        sendAll(soft); svcSleepThread(450000000ULL);
+        sendAll(stop);
+    }
 }
 
 void saveConfig(const AppConfig& cfg) {
@@ -66,10 +82,10 @@ void saveConfig(const AppConfig& cfg) {
     mkdir("sdmc:/config/NewSX", 0777);
     FILE* f = fopen("sdmc:/config/NewSX/config.ini", "w");
     if (!f) return;
-    fprintf(f, "lang=%d\ncat=%d,%d,%d,%d,%d\nsound=%d\nled=%d\nlast=%s\n",
+    fprintf(f, "lang=%d\ncat=%d,%d,%d,%d,%d\nsound=%d\nled=%d\nvib=%d\nlast=%s\n",
         cfg.isRussian ? 1 : 0,
         cfg.categories[0], cfg.categories[1], cfg.categories[2], cfg.categories[3], cfg.categories[4],
-        cfg.soundIndex, cfg.ledStyle, cfg.lastHeadline.c_str());
+        cfg.soundIndex, cfg.ledStyle, cfg.vibStyle, cfg.lastHeadline.c_str());
     fclose(f);
 }
 
@@ -85,6 +101,7 @@ void loadConfig(AppConfig& cfg) {
         }
         else if (sscanf(line, "sound=%d", &val) == 1) cfg.soundIndex = val % 5;
         else if (sscanf(line, "led=%d", &val) == 1) cfg.ledStyle = val % 3;
+        else if (sscanf(line, "vib=%d", &val) == 1) cfg.vibStyle = val % 5;
         else if (strncmp(line, "last=", 5) == 0) {
             cfg.lastHeadline = line + 5;
             while (!cfg.lastHeadline.empty() && (cfg.lastHeadline.back() == '\n' || cfg.lastHeadline.back() == '\r'))
@@ -261,10 +278,8 @@ void triggerHomeLed(int style) {
 void triggerAllAlerts(const AppConfig& cfg) {
     triggerHomeLed(cfg.ledStyle);
     playNotificationSound(cfg.soundIndex);
-    triggerNotificationRumble();
+    triggerNotificationRumble(cfg.vibStyle);
 }
-
-
 int main(int argc, char* argv[]) {
     plInitialize(PlServiceType_User);
     nifmInitialize(NifmServiceType_User);
@@ -300,10 +315,12 @@ int main(int argc, char* argv[]) {
 
     const char* catRU[5] = {"Политика", "Игры", "Техника", "Медицина", "Обновления"};
     const char* catEN[5] = {"Politics", "Games", "Tech", "Medicine", "Updates"};
-    const char* sndRU[5] = {"Короткий дзинь", "Двойной бип", "DedSec Synth", "Мягкий колокольчик", "Без звука (только свет)"};
-    const char* sndEN[5] = {"Short Chime", "Double Beep", "DedSec Synth", "Soft Bell", "Silent (LED Only)"};
+    const char* sndRU[5] = {"Короткий дзинь", "Двойной бип", "DedSec Synth", "Мягкий колокольчик", "Без звука"};
+    const char* sndEN[5] = {"Short Chime", "Double Beep", "DedSec Synth", "Soft Bell", "Silent"};
     const char* ledRU[3] = {"Пульс", "Быстрая вспышка", "Плавное дыхание"};
     const char* ledEN[3] = {"Pulse", "Fast Blink", "Smooth Breathe"};
+    const char* vibRU[5] = {"Двойной импульс", "Долгая волна (1.2с)", "Тройной стук", "Мягкий пульс", "Без вибрации"};
+    const char* vibEN[5] = {"Double Pulse", "Long Wave (1.2s)", "Triple Knock", "Soft Pulse", "No Rumble"};
 
     SDL_Color cBlack = {0, 0, 0, 255}, cCard = {18, 18, 18, 255}, cSel = {36, 36, 36, 255};
     SDL_Color cWhite = {255, 255, 255, 255}, cGray = {150, 150, 150, 255}, cBorder = {75, 75, 75, 255};
@@ -346,7 +363,7 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        if (autoMonitor && (SDL_GetTicks() - lastPollTick >= 60000)) {
+        if (autoMonitor && (SDL_GetTicks() - lastPollTick >= 90000)) {
             lastPollTick = SDL_GetTicks();
             auto fresh = fetchAllNews(cfg);
             if (!fresh.empty()) {
@@ -359,9 +376,10 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
+
         if (viewState == 0) {
-            if (kDown & HidNpadButton_Down) cursor = (cursor + 1) % 8;
-            if (kDown & HidNpadButton_Up) cursor = (cursor + 7) % 8;
+            if (kDown & HidNpadButton_Down) cursor = (cursor + 1) % 9;
+            if (kDown & HidNpadButton_Up) cursor = (cursor + 8) % 9;
             if (kDown & HidNpadButton_Right && cursor < 5) cursor = 5;
             if (kDown & HidNpadButton_Left && cursor >= 5) cursor = 0;
 
@@ -369,7 +387,8 @@ int main(int argc, char* argv[]) {
                 if (cursor < 5) cfg.categories[cursor] = !cfg.categories[cursor];
                 else if (cursor == 5) cfg.isRussian = !cfg.isRussian;
                 else if (cursor == 6) { cfg.soundIndex = (cfg.soundIndex + 1) % 5; playNotificationSound(cfg.soundIndex); }
-                else if (cursor == 7) { cfg.ledStyle = (cfg.ledStyle + 1) % 3; triggerHomeLed(cfg.ledStyle); }
+                else if (cursor == 7) { cfg.vibStyle = (cfg.vibStyle + 1) % 5; triggerNotificationRumble(cfg.vibStyle); }
+                else if (cursor == 8) { cfg.ledStyle = (cfg.ledStyle + 1) % 3; triggerHomeLed(cfg.ledStyle); }
                 saveConfig(cfg);
             }
             if (kDown & HidNpadButton_Y) triggerAllAlerts(cfg);
@@ -424,10 +443,10 @@ int main(int argc, char* argv[]) {
         drawRect(0, 0, SCREEN_W, SCREEN_H, cBlack);
         drawRect(0, 80, SCREEN_W, 2, cWhite);
         drawText(fontBig, "NewSX", 45, 22, cWhite);
-        drawText(fontMed, cfg.isRussian ? "v1.0  //  Лента новостей, HOME LED и HD Rumble" : "v1.0  //  News Feed, HOME LED & HD Rumble", 170, 28, cGray);
+        drawText(fontMed, cfg.isRussian ? "v1.1  //  Фоновый мониторинг (90с), звук и HD Rumble" : "v1.1  //  Background Monitor (90s), Sound & HD Rumble", 170, 28, cGray);
 
         if (autoMonitor) {
-            int leftSec = 60 - (int)((SDL_GetTicks() - lastPollTick) / 1000);
+            int leftSec = 90 - (int)((SDL_GetTicks() - lastPollTick) / 1000);
             if (leftSec < 0) leftSec = 0;
             char monBuf[96];
             snprintf(monBuf, sizeof(monBuf), cfg.isRussian ? "МОНИТОРИНГ: %dс" : "MONITOR: %ds", leftSec);
@@ -450,31 +469,33 @@ int main(int argc, char* argv[]) {
                     on ? 512 : 504, y + 22, on ? cBlack : cGray);
             }
 
-            drawText(fontSmall, cfg.isRussian ? "ПАРАМЕТРЫ УВЕДОМЛЕНИЙ" : "NOTIFICATION SETTINGS", 655, 108, cGray);
-            int ys[3] = {148, 263, 378};
-            const char* lbl[3] = {
-                cfg.isRussian ? "Язык интерфейса и новостей" : "Interface & News Language",
+            drawText(fontSmall, cfg.isRussian ? "НАСТРОЙКИ ФОНА И ПРИЛОЖЕНИЯ (СОХРАНЯЮТСЯ)" : "BACKGROUND & APP SETTINGS (SAVED)", 655, 108, cGray);
+            int ys[4] = {148, 232, 316, 400};
+            const char* lbl[4] = {
+                cfg.isRussian ? "Язык новостей и интерфейса" : "News & Interface Language",
                 cfg.isRussian ? "Звук уведомления (нажми A)" : "Notification Sound (press A)",
+                cfg.isRussian ? "Режим вибрации HD Rumble (нажми A)" : "HD Rumble Pattern (press A)",
                 cfg.isRussian ? "Подсветка кнопки HOME" : "HOME Button LED Pattern"
             };
-            const char* val[3] = {
+            const char* val[4] = {
                 cfg.isRussian ? "Русский (RU)" : "English (EN)",
                 cfg.isRussian ? sndRU[cfg.soundIndex] : sndEN[cfg.soundIndex],
+                cfg.isRussian ? vibRU[cfg.vibStyle] : vibEN[cfg.vibStyle],
                 cfg.isRussian ? ledRU[cfg.ledStyle] : ledEN[cfg.ledStyle]
             };
-            for (int k = 0; k < 3; k++) {
+            for (int k = 0; k < 4; k++) {
                 bool sel = (cursor == 5 + k);
-                drawRect(655, ys[k], 580, 95, sel ? cSel : cCard);
-                drawRect(655, ys[k], 580, 95, sel ? cWhite : cBorder, false);
-                drawText(fontSmall, lbl[k], 680, ys[k] + 15, cGray);
-                drawText(fontMed, val[k], 680, ys[k] + 48, cWhite);
+                drawRect(655, ys[k], 580, 74, sel ? cSel : cCard);
+                drawRect(655, ys[k], 580, 74, sel ? cWhite : cBorder, false);
+                drawText(fontSmall, lbl[k], 680, ys[k] + 10, cGray);
+                drawText(fontMed, val[k], 680, ys[k] + 38, cWhite);
             }
-            drawRect(655, 493, 580, 65, cCard);
-            drawRect(655, 493, 580, 65, cWhite, false);
-            drawText(fontSmall, cfg.isRussian ? "[X] Открыть ленту   |   [R] Авто-мониторинг (LED + звук + вибро)"
-                                              : "[X] Open feed       |   [R] Auto-monitor (LED + sound + rumble)", 675, 514, cWhite);
+            drawRect(655, 488, 580, 56, cCard);
+            drawRect(655, 488, 580, 56, cWhite, false);
+            drawText(fontSmall, cfg.isRussian ? "[X] Читать новости   |   [R] Авто-мониторинг (90с)"
+                                              : "[X] Read news        |   [R] Auto-monitor (90s)", 680, 505, cWhite);
         } else if (viewState == 1) {
-            drawText(fontSmall, cfg.isRussian ? "ЛЕНТА НОВОСТЕЙ ([A] СТАТЬЯ, [R] АВТО-МОНИТОРИНГ)" : "LIVE FEED ([A] ARTICLE, [R] AUTO-MONITOR)", 45, 105, cGray);
+            drawText(fontSmall, cfg.isRussian ? "ЛЕНТА НОВОСТЕЙ ([A] СТАТЬЯ, [R] АВТО-МОНИТОРИНГ 90С)" : "LIVE FEED ([A] ARTICLE, [R] AUTO-MONITOR 90S)", 45, 105, cGray);
             if (newsFeed.empty()) {
                 drawRect(45, 155, 1190, 110, cCard);
                 drawRect(45, 155, 1190, 110, cBorder, false);
@@ -513,10 +534,10 @@ int main(int argc, char* argv[]) {
 
         drawRect(0, 653, SCREEN_W, 2, cBorder);
         const char* hint = "";
-        if (viewState == 0) hint = cfg.isRussian ? "[A] Изменить   [X] Новости   [Y] Тест сигнала   [R] Авто-мониторинг   [+] Выход"
-                                                 : "[A] Toggle     [X] News      [Y] Test Alert     [R] Auto-Monitor      [+] Exit";
-        else if (viewState == 1) hint = cfg.isRussian ? "[A] Статья с фото   [X] Обновить   [R] Авто-мониторинг   [B] Назад   [+] Выход"
-                                                      : "[A] Read + Photo    [X] Refresh    [R] Auto-Monitor      [B] Back    [+] Exit";
+        if (viewState == 0) hint = cfg.isRussian ? "[A] Изменить / Тест   [X] Новости   [Y] Общий тест   [R] Мониторинг 90с   [+] Выход"
+                                                 : "[A] Toggle / Test     [X] News      [Y] Full Test    [R] Monitor 90s      [+] Exit";
+        else if (viewState == 1) hint = cfg.isRussian ? "[A] Статья с фото   [X] Обновить   [R] Мониторинг 90с   [B] Назад   [+] Выход"
+                                                      : "[A] Read + Photo    [X] Refresh    [R] Monitor 90s      [B] Back    [+] Exit";
         else hint = cfg.isRussian ? "[B] Назад к списку новостей   [+] Выход" : "[B] Back to News List   [+] Exit";
         drawText(fontSmall, hint, 45, 675, cWhite);
         SDL_RenderPresent(ren);
